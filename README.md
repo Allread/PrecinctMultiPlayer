@@ -12,7 +12,7 @@ Le mod ne synchronise pas une partie complète. Chaque joueur conserve sa propre
 
 ## État actuel
 
-Version disponible : **v0.7.0**
+Version disponible : **v0.7.1**
 
 - Communication réseau UDP avec hôte et clients.
 - Modèles réels du jeu pour les véhicules distants, avec leur type et leur livrée.
@@ -36,6 +36,7 @@ Version disponible : **v0.7.0**
 - Trafic partagé autour des joueurs proches, avec les modèles et les livrées des véhicules de l'hôte.
 - Mode passager : monter dans la voiture d'un autre joueur et en descendre avec la touche dédiée.
 - Le joueur passager est placé sur le siège avant, masqué et retiré du trafic réseau comme joueur indépendant.
+- La touche de montée/descente du jeu est recherchée automatiquement dans Rewired ; une touche de secours du mod est utilisée si elle est introuvable.
 - Le jeu continue de tourner lorsqu'une session est active et que sa fenêtre passe en arrière-plan.
 
 Les suspects affichés côté client sont des copies visuelles sans collision. Les actions sont toutefois exécutées par l'hôte sur ses vrais personnages, puis le résultat est renvoyé au client.
@@ -175,7 +176,7 @@ Les véhicules partagés ont une forme solide et peuvent être percutés. Hors d
 
 ## Mode passager
 
-Un joueur à pied peut monter dans la voiture d'un autre joueur lorsqu'il se trouve à proximité. La touche par défaut est **G** ; elle permet également de descendre.
+Un joueur à pied peut monter dans la voiture d'un autre joueur lorsqu'il se trouve à proximité. Le mod réutilise automatiquement la touche « monter dans un véhicule » du jeu via Rewired. Si cette action ne peut pas être détectée, la touche de secours **G** est utilisée.
 
 Pendant le trajet :
 
@@ -184,7 +185,7 @@ Pendant le trajet :
 - il est placé à chaque image sur le siège passager de la voiture distante ;
 - les autres joueurs voient l'état « passager de [pseudo] » et ne voient plus ce joueur comme un personnage indépendant.
 
-Le passager descend automatiquement si le conducteur quitte sa voiture ou se déconnecte. La touche peut être modifiée depuis F6 ou dans `MelonPreferences.cfg` avec `KeyPassenger`.
+Le passager descend automatiquement si le conducteur quitte sa voiture ou se déconnecte. La touche de secours peut être modifiée depuis F6 ou dans `MelonPreferences.cfg` avec `KeyPassenger`. La touche Rewired détectée et la liste des actions du jeu sont écrites dans `MelonLoader\Latest.log` au premier usage.
 
 ## Jeu en arrière-plan
 
@@ -355,6 +356,7 @@ src/
   HostActions.cs   Validation et exécution des actions chez l'hôte
 	KeysDialog.cs    Fenêtre F6 de personnalisation des touches
   PassengerMode.cs Mode passager dans la voiture d'un autre joueur
+	GameKeys.cs      Lecture de la touche véhicule de Rewired
   BackgroundRunner.cs Maintien du jeu actif en arrière-plan
 	BackupProtocol.cs Format des appels et réponses radio
   BackupRadio.cs   Gestion des appels de renfort entre joueurs
