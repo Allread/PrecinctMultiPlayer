@@ -138,10 +138,17 @@ namespace PrecinctMP
                     _feed($"Radio : sur place avec {_nameOf(c.Data.Sender)}.");
                 }
             }
+
+            // Point GPS sur la carte vers l'appel accepté le plus récent (suit l'appelant)
+            Call target = null;
+            foreach (var c in _calls) if (c.Accepted && !c.Arrived) { target = c; break; }
+            if (target != null) GameMap.SetWaypoint(Where(target));
+            else GameMap.ClearOurWaypoint();
         }
 
         public void Clear()
         {
+            GameMap.ClearOurWaypoint();
             _calls.Clear();
             _myCallId = 0;
             _responders.Clear();
@@ -158,6 +165,20 @@ namespace PrecinctMP
         }
 
         // ---------- Affichage ----------
+
+        private static GUIStyle _tagStyle;
+
+        /// <summary>Étiquette sur une ligne, centrée sur (x, y), largeur adaptée au texte, avec fond.</summary>
+        private static void Tag(float x, float y, string text)
+        {
+            if (_tagStyle == null) _tagStyle = new GUIStyle(GUI.skin.label) { wordWrap = false, alignment = TextAnchor.MiddleCenter };
+            var size = _tagStyle.CalcSize(new GUIContent(text));
+            var r = new Rect(x - size.x / 2f - 8f, y - 13f, size.x + 16f, 26f);
+            r.x = Mathf.Clamp(r.x, 4f, Screen.width - r.width - 4f);
+            r.y = Mathf.Clamp(r.y, 4f, Screen.height - r.height - 4f);
+            GUI.Box(r, "");
+            GUI.Label(r, text, _tagStyle);
+        }
 
         public void Draw(KeyBindings keys)
         {
@@ -190,15 +211,8 @@ namespace PrecinctMP
                 Vector3 pos = Where(c);
                 Vector3 sp = cam.WorldToScreenPoint(pos + Vector3.up * 3f);
                 string text = $"▼ RENFORT : {_nameOf(c.Data.Sender)} ({BackupCall.KindName(c.Data.Kind)}) {Vector3.Distance(me, pos):0} m";
-                if (sp.z > 0f)
-                {
-                    GUI.Label(new Rect(sp.x - 150f, Screen.height - sp.y - 12f, 300f, 24f), text);
-                }
-                else
-                {
-                    // Derrière la caméra : rappel en bas de l'écran
-                    GUI.Label(new Rect(Screen.width / 2f - 150f, Screen.height - 60f, 300f, 24f), text + "  (derrière vous)");
-                }
+                if (sp.z > 0f) Tag(sp.x, Screen.height - sp.y, text);
+                else Tag(Screen.width / 2f, Screen.height - 48f, text + "  (derrière vous)"); // derrière la caméra : rappel en bas
             }
 
             // Mon appel en cours

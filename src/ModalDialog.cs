@@ -30,7 +30,11 @@ namespace PrecinctMP
             _prevLock = Cursor.lockState;
             _prevVisible = Cursor.visible;
             ApplyModalState();
+            // Coupe aussi les commandes du jeu lues par Rewired (sinon taper un pseudo
+            // déclenche les actions du jeu : recharger, interagir, carte...)
+            if (_openCount++ == 0) GameKeys.SetGameInputEnabled(false);
         }
+        private static int _openCount;
 
         public void Close()
         {
@@ -41,6 +45,7 @@ namespace PrecinctMP
 #if IL2CPP
             GameApi.SetInputBlocked(false);
 #endif
+            if (_openCount > 0 && --_openCount == 0) GameKeys.SetGameInputEnabled(true);
         }
 
         /// <summary>À appeler depuis OnGUI.</summary>

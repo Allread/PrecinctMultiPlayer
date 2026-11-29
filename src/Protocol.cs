@@ -124,7 +124,7 @@ namespace PrecinctMP
 
     public static class Net
     {
-        public const int ProtocolVersion = 14;
+        public const int ProtocolVersion = 15;
         public const string ConnectionKey = "PrecinctMP";
 
         public static void PutVec(NetDataWriter w, Vector3 v) { w.Put(v.x); w.Put(v.y); w.Put(v.z); }

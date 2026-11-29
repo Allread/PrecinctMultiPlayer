@@ -33,6 +33,32 @@ namespace PrecinctMP
             catch { return false; }
         }
 
+        private static PropertyInfo _isPlaying;
+        private static bool _playingWarned, _wasPlaying = true;
+
+        /// <summary>
+        /// Active / coupe toutes les commandes du joueur dans Rewired (Player.isPlaying).
+        /// Sert pendant la saisie dans les fenêtres du mod.
+        /// </summary>
+        public static void SetGameInputEnabled(bool on)
+        {
+            Resolve();
+            if (_player == null) return;
+            try
+            {
+                if (_isPlaying == null) _isPlaying = _player.GetType().GetProperty("isPlaying");
+                if (_isPlaying == null || !_isPlaying.CanWrite) throw new MissingMemberException("Player.isPlaying");
+                if (!on) { _wasPlaying = (bool)_isPlaying.GetValue(_player); _isPlaying.SetValue(_player, false); }
+                else _isPlaying.SetValue(_player, _wasPlaying); // remet l'état d'avant (le jeu peut l'avoir coupé lui-même)
+            }
+            catch (Exception e)
+            {
+                if (_playingWarned) return;
+                _playingWarned = true;
+                MelonLogger.Warning("[MP] Impossible de couper les commandes Rewired pendant la saisie : " + (e.InnerException ?? e).Message);
+            }
+        }
+
         public static void Resolve()
         {
             if (_tried) return;

@@ -53,6 +53,21 @@ namespace PrecinctMP
         /// <summary>Hôte : identifiant de la peinture actuelle d'une voiture ("" si aucune variante).</summary>
         public static string PaintIdOf(Il2Cpp.VehicleController vc)
         {
+            // Peinture complète : une variante par zone (carrosserie, bandes, toit...).
+            // Format « @2,0,5 ». L'ancien identifiant ne donnait qu'une seule zone
+            // (d'où une voiture blanche à bandes bleues devenue toute bleue chez l'autre).
+            try
+            {
+                var rms = vc.FindRandomMaterialSwap();
+                var v = rms != null ? rms.GetCurrentMaterialSwapConfig()?._variants : null;
+                if (v != null && v.Count > 0)
+                {
+                    var sb = new System.Text.StringBuilder("@");
+                    for (int i = 0; i < v.Count; i++) { if (i > 0) sb.Append(','); sb.Append(v[i]); }
+                    return sb.ToString();
+                }
+            }
+            catch { }
             try
             {
                 var rms = vc.FindRandomMaterialSwap();
@@ -75,6 +90,7 @@ namespace PrecinctMP
             {
                 var rms = car.GetComponentInChildren<Il2Cpp.RandomMaterialSwap>(true);
                 if (rms == null) return true; // pas de variantes de peinture pour ce modèle
+                if (paintId[0] == '@') return ApplyVariants(car, rms, paintId);
                 if (rms.DoMaterialSwapToColourWithID(paintId)) return true;
                 rms.Setup();
                 return rms.DoMaterialSwapToColourWithID(paintId);
@@ -89,6 +105,30 @@ namespace PrecinctMP
 #endif
         }
         private static readonly HashSet<string> _paintWarned = new HashSet<string>();
+        private static int _paintLogs;
+
+#if IL2CPP
+        /// <summary>Applique « @a,b,c » : la variante de chaque zone, comme sur la voiture d'origine.</summary>
+        private static bool ApplyVariants(GameObject car, Il2Cpp.RandomMaterialSwap rms, string paintId)
+        {
+            var parts = paintId.Substring(1).Split(',');
+            var mpb = car.GetComponentInChildren<Il2Cpp.MaterialPropertyBlockUpdater>(true);
+            // La copie n'a pas été « initialisée » par le jeu : on prépare ses composants
+            try { mpb?.Setup(); } catch { }
+            try { rms.Setup(); } catch { }
+
+            var cfg = rms.GetCurrentMaterialSwapConfig() ?? rms.GetNewMaterialSwapWithRandomVariation(false);
+            if (cfg == null) return false;
+            if (cfg._variants == null) cfg._variants = new Il2CppSystem.Collections.Generic.List<int>();
+            cfg._variants.Clear();
+            foreach (var p in parts) cfg._variants.Add(int.TryParse(p, out int n) ? n : 0);
+            rms.ApplySwap(cfg);
+            try { mpb?.ApplyAllChanges(); } catch { }
+
+            if (_paintLogs < 3) { _paintLogs++; MelonLogger.Msg($"[MP] Peinture appliquée : {CleanName(car.name)} {paintId}"); }
+            return true;
+        }
+#endif
 
         // ---------- Noms de modèles ----------
 
