@@ -166,6 +166,7 @@ namespace PrecinctMP
                     Pos = pos,
                     Rot = t.rotation,
                     Vel = vel,
+                    Prefab = PrefabName(vc),
                 }, (important ? 0f : 1000f) + dist));
             }
             scored.Sort((a, b) => a.score.CompareTo(b.score));
@@ -202,6 +203,18 @@ namespace PrecinctMP
             }
             catch { }
             return false;
+        }
+
+        private readonly Dictionary<IntPtr, string> _prefabNames = new Dictionary<IntPtr, string>();
+
+        /// <summary>Nom du modèle sans « (Clone) » ni numéro de pool.</summary>
+        private string PrefabName(VehicleController vc)
+        {
+            if (_prefabNames.TryGetValue(vc.Pointer, out var n)) return n;
+            n = VehicleVisual.CleanName(vc.gameObject.name);
+            if (_prefabNames.Count > 2000) _prefabNames.Clear();
+            _prefabNames[vc.Pointer] = n;
+            return n;
         }
 
         private ushort IdOf(IntPtr p)

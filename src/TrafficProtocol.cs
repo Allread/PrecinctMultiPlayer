@@ -14,6 +14,7 @@ namespace PrecinctMP
         public Vector3 Pos;
         public Quaternion Rot;
         public Vector3 Vel;
+        public string Prefab;        // nom du modèle chez l'hôte (repli si le type ne suffit pas)
     }
 
     /// <summary>
@@ -25,6 +26,7 @@ namespace PrecinctMP
     {
         public const int MaxCars = 40;
         public const int MaxPacketBytes = 1000;
+        // ~60 octets par voiture : 15 à 16 voitures par paquet
 
         /// <summary>Écrit autant de voitures que possible à partir de start ; renvoie l'index suivant.</summary>
         public static int Write(NetDataWriter w, bool zoneActive, Vector3 center, float radius, List<TrafficCar> cars, int start)
@@ -48,6 +50,7 @@ namespace PrecinctMP
                 Net.PutVec(w, c.Pos);
                 Net.PutQuat(w, c.Rot);
                 Net.PutVec(w, c.Vel);
+                w.Put(c.Prefab ?? "", 48);
                 if (w.Length > MaxPacketBytes && written > 0) { w.SetPosition(before); break; }
                 written++;
             }
@@ -73,6 +76,7 @@ namespace PrecinctMP
                     Pos = Net.GetVec(r),
                     Rot = Net.GetQuat(r),
                     Vel = Net.GetVec(r),
+                    Prefab = r.GetString(48),
                 });
             }
         }

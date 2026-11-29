@@ -58,7 +58,12 @@ namespace PrecinctMP
 
         public void Add(byte id, string name)
         {
-            if (_remotes.ContainsKey(id)) return;
+            if (_remotes.TryGetValue(id, out var existing))
+            {
+                // Sa position a pu arriver avant son nom : on met le pseudo à jour
+                if (!string.IsNullOrEmpty(name)) existing.Name = name;
+                return;
+            }
             var r = new Remote { Id = id, Name = name };
             r.Capsule = MakeGhost(PrimitiveType.Capsule, $"MP_Player_{id}", new Vector3(0.6f, 0.9f, 0.6f), new Color(0.2f, 0.4f, 1f));
             r.Car = MakeGhost(PrimitiveType.Cube, $"MP_Car_{id}", new Vector3(1.9f, 1.4f, 4.7f), Color.white);

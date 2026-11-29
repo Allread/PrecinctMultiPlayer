@@ -25,12 +25,13 @@ namespace PrecinctMP
             public ushort Id;
             public GameObject Go;
             public int Type, Livery;
+            public string Prefab;
             public TrafficCar Last;
             public float LastTime;
         }
 
         private readonly Dictionary<ushort, Car> _cars = new Dictionary<ushort, Car>();
-        private readonly Dictionary<long, Stack<GameObject>> _pool = new Dictionary<long, Stack<GameObject>>();
+        private readonly Dictionary<string, Stack<GameObject>> _pool = new Dictionary<string, Stack<GameObject>>();
         private readonly List<TrafficCar> _pendingCreate = new List<TrafficCar>();
 
         private bool _zoneActive;
@@ -52,7 +53,7 @@ namespace PrecinctMP
             {
                 if (_cars.TryGetValue(c.Id, out var car))
                 {
-                    if (car.Type != c.VehicleType || car.Livery != c.Livery) { Release(car); _cars.Remove(c.Id); _pendingCreate.Add(c); continue; }
+                    if (car.Type != c.VehicleType || car.Livery != c.Livery || car.Prefab != c.Prefab) { Release(car); _cars.Remove(c.Id); _pendingCreate.Add(c); continue; }
                     car.Last = c;
                     car.LastTime = Time.time;
                 }
@@ -80,9 +81,9 @@ namespace PrecinctMP
                 var c = _pendingCreate[i];
                 _pendingCreate.RemoveAt(i);
                 if (_cars.ContainsKey(c.Id)) continue;
-                var go = Acquire(c.VehicleType, c.Livery, c.Id);
+                var go = Acquire(c.VehicleType, c.Livery, c.Prefab);
                 go.transform.SetPositionAndRotation(c.Pos, c.Rot);
-                _cars[c.Id] = new Car { Id = c.Id, Go = go, Type = c.VehicleType, Livery = c.Livery, Last = c, LastTime = now };
+                _cars[c.Id] = new Car { Id = c.Id, Go = go, Type = c.VehicleType, Livery = c.Livery, Prefab = c.Prefab, Last = c, LastTime = now };
                 created++;
             }
             if (_pendingCreate.Count > TrafficProtocol.MaxCars * 2) _pendingCreate.Clear();
@@ -167,11 +168,11 @@ namespace PrecinctMP
 
         // ---------- Copies des voitures (pool) ----------
 
-        private static long Key(int type, int livery) => ((long)type << 8) | (uint)(livery & 0xFF);
+        private static string Key(int type, int livery, string prefab) => $"{type}|{livery}|{prefab}";
 
-        private GameObject Acquire(int type, int livery, ushort id)
+        private GameObject Acquire(int type, int livery, string prefab)
         {
-            if (_pool.TryGetValue(Key(type, livery), out var stack))
+            if (_pool.TryGetValue(Key(type, livery, prefab), out var stack))
             {
                 while (stack.Count > 0)
                 {
@@ -182,7 +183,7 @@ namespace PrecinctMP
                 }
             }
 
-            var go = type > 0 ? VehicleVisual.Create(type, livery, $"MP_Traffic_{type}") : null;
+            var go = VehicleVisual.Create(type, livery, $"MP_Traffic_{type}", prefab);
             if (go == null)
             {
                 go = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -201,7 +202,7 @@ namespace PrecinctMP
         {
             if (car.Go == null) return;
             car.Go.SetActive(false);
-            var key = Key(car.Type, car.Livery);
+            var key = Key(car.Type, car.Livery, car.Prefab);
             if (!_pool.TryGetValue(key, out var stack)) { stack = new Stack<GameObject>(); _pool[key] = stack; }
             if (stack.Count < 6) stack.Push(car.Go); else Object.Destroy(car.Go);
             car.Go = null;

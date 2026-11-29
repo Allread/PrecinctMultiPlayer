@@ -32,6 +32,9 @@ namespace PrecinctMP
                 clone.name = name;
                 Strip(clone, keepAnimator);
                 clone.transform.SetParent(null, false);
+                // La source peut être une voiture inactive (réserve du jeu) : la copie, vidée
+                // de ses scripts, peut être activée sans risque.
+                if (!clone.activeSelf) clone.SetActive(true);
                 Object.DontDestroyOnLoad(clone);
                 return clone;
             }
