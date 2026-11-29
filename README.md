@@ -2,7 +2,7 @@
 
 Mod multijoueur expérimental et non officiel pour *The Precinct*.
 
-> Le projet est en développement. Les DLL de la v0.7.0 sont disponibles dans le dossier `mod_dll`, mais cette version reste expérimentale.
+> Le projet est en développement. Les DLL de la v0.8.3 sont disponibles dans le dossier `mod_dll`, mais cette version reste expérimentale.
 
 ## Présentation
 
@@ -12,7 +12,7 @@ Le mod ne synchronise pas une partie complète. Chaque joueur conserve sa propre
 
 ## État actuel
 
-Version disponible : **v0.7.1**
+Version disponible : **v0.8.3**
 
 - Communication réseau UDP avec hôte et clients.
 - Modèles réels du jeu pour les véhicules distants, avec leur type et leur livrée.
@@ -38,6 +38,9 @@ Version disponible : **v0.7.1**
 - Le joueur passager est placé sur le siège avant, masqué et retiré du trafic réseau comme joueur indépendant.
 - La touche de montée/descente du jeu est recherchée automatiquement dans Rewired ; une touche de secours du mod est utilisée si elle est introuvable.
 - Le jeu continue de tourner lorsqu'une session est active et que sa fenêtre passe en arrière-plan.
+- Le pseudo Steam est utilisé automatiquement si aucun pseudo personnalisé n'est défini.
+- La garde-robe permet de choisir la tenue, le couvre-chef et les lunettes visibles par les autres joueurs.
+- L'aperçu de la garde-robe est appliqué en direct et le choix peut être validé ou annulé.
 
 Les suspects affichés côté client sont des copies visuelles sans collision. Les actions sont toutefois exécutées par l'hôte sur ses vrais personnages, puis le résultat est renvoyé au client.
 
@@ -94,9 +97,9 @@ Ou modifier la valeur correspondante dans `PrecinctMP.csproj`.
 
 ## Compiler
 
-La v0.7.0 modifie le format réseau et ajoute de nouvelles références dans `PrecinctMP.csproj`. L'hôte et tous les clients doivent utiliser exactement la même version.
+La v0.8.3 modifie le format réseau et ajoute de nouvelles références dans `PrecinctMP.csproj`. L'hôte et tous les clients doivent utiliser exactement la même version.
 
-1. Remplace l'ensemble du projet par les fichiers de la v0.7.0, y compris `PrecinctMP.csproj`.
+1. Remplace l'ensemble du projet par les fichiers de la v0.8.3, y compris `PrecinctMP.csproj`.
 2. Supprime les dossiers `bin` et `obj` afin d'éviter de conserver une ancienne configuration ou des anciennes références.
 3. Lance le jeu une fois avec MelonLoader.
 4. Vérifie que `MelonLoader\Il2CppAssemblies\` contient des DLL.
@@ -123,6 +126,7 @@ Lance le jeu et charge une partie. Les raccourcis sont les suivants :
 | F8 | Ouvre « DÉBUTER UNE SESSION MULTIJOUEUR ». Permet de choisir le port et de démarrer ou arrêter la session. |
 | F9 | Ouvre « REJOINDRE UNE SESSION ». Permet de saisir l'adresse IP et le port. |
 | F6 | Ouvre « TOUCHES DU MOD » pour personnaliser les touches des actions, de la radio et du mode passager. |
+| F5 | Ouvre « GARDE-ROBE » pour choisir la tenue, le couvre-chef et les lunettes. |
 | Entrée | Valide la fenêtre active. |
 | Échap | Ferme la fenêtre active. |
 | F10 | Quitte la session multijoueur. |
@@ -130,6 +134,18 @@ Lance le jeu et charge une partie. Les raccourcis sont les suivants :
 | F11 | Affiche ou masque le HUD. |
 
 Les valeurs saisies dans F9 et les touches personnalisées dans F6 sont mémorisées automatiquement dans `UserData\MelonPreferences.cfg`. Les commandes du jeu sont bloquées tant qu'une fenêtre F6, F8, F9 ou Radio est ouverte.
+
+## Pseudo et apparence
+
+Le pseudo peut être saisi dans les fenêtres F8 et F9. Si le champ est laissé avec la valeur par défaut, le mod utilise automatiquement le pseudo Steam lorsqu'il est disponible. Le pseudo est nettoyé et limité à 24 caractères avant d'être envoyé aux autres joueurs.
+
+La touche **F5** ouvre la fenêtre **GARDE-ROBE**. Elle permet de parcourir les éléments débloqués dans le jeu :
+
+- tenue ;
+- couvre-chef ;
+- lunettes.
+
+Les changements sont prévisualisés immédiatement sur le personnage. **Valider** les enregistre dans la sauvegarde du jeu ; **Annuler** ou Échap restaure l'apparence précédente. La garde-robe peut aussi s'ouvrir automatiquement à la connexion avec l'option `WardrobeOnConnect` de `MelonPreferences.cfg`.
 
 ## Connexion réseau
 
@@ -357,6 +373,9 @@ src/
 	KeysDialog.cs    Fenêtre F6 de personnalisation des touches
   PassengerMode.cs Mode passager dans la voiture d'un autre joueur
 	GameKeys.cs      Lecture de la touche véhicule de Rewired
+	Appearance.cs     Lecture et application de l'apparence du joueur
+  PlayerName.cs     Gestion du pseudo personnalisé ou Steam
+  WardrobeDialog.cs Fenêtre F5 de garde-robe
   BackgroundRunner.cs Maintien du jeu actif en arrière-plan
 	BackupProtocol.cs Format des appels et réponses radio
   BackupRadio.cs   Gestion des appels de renfort entre joueurs
@@ -388,7 +407,8 @@ mod_dll/
 | 0.4.0 | Actions sur les suspects : se rendre, plaquer, menotter, fouiller et tirer | ✅ Écrit |
 | 0.4.1 | Personnalisation des touches des actions avec F6 | ✅ Écrit, à compiler et tester |
 | 0.6.5 | Appels radio et trafic partagé autour des joueurs | ✅ Écrit |
-| 0.7.0 | Mode passager et jeu actif en arrière-plan | ✅ Écrit, à compiler et tester |
+| 0.7.0 | Mode passager et jeu actif en arrière-plan | ✅ Écrit |
+| 0.8.3 | Pseudo Steam et garde-robe synchronisée avec l'apparence du joueur | ✅ Écrit, à compiler et tester |
 | 3.1 | Synchronisation avancée des gyrophares, sirènes et collisions | ⏳ Prévu |
 | 4.0 | Progression complète des incidents et du monde partagé | ⏳ Prévu |
 | Plus tard | Trafic, PNJ, heure et météo synchronisés | ⏳ Prévu |
