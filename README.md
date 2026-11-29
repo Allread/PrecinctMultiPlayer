@@ -2,7 +2,7 @@
 
 Mod multijoueur expérimental et non officiel pour *The Precinct*.
 
-> Le projet est en développement. Les DLL de la v0.6.5 sont disponibles dans le dossier `mod_dll`, mais cette version reste expérimentale.
+> Le projet est en développement. Les DLL de la v0.7.0 sont disponibles dans le dossier `mod_dll`, mais cette version reste expérimentale.
 
 ## Présentation
 
@@ -12,7 +12,7 @@ Le mod ne synchronise pas une partie complète. Chaque joueur conserve sa propre
 
 ## État actuel
 
-Version disponible : **v0.6.5**
+Version disponible : **v0.7.0**
 
 - Communication réseau UDP avec hôte et clients.
 - Modèles réels du jeu pour les véhicules distants, avec leur type et leur livrée.
@@ -34,6 +34,9 @@ Version disponible : **v0.6.5**
 - Fenêtre F6 pour personnaliser les touches des actions sur les suspects.
 - Appels radio entre joueurs : renfort, poursuite, coups de feu et officier à terre.
 - Trafic partagé autour des joueurs proches, avec les modèles et les livrées des véhicules de l'hôte.
+- Mode passager : monter dans la voiture d'un autre joueur et en descendre avec la touche dédiée.
+- Le joueur passager est placé sur le siège avant, masqué et retiré du trafic réseau comme joueur indépendant.
+- Le jeu continue de tourner lorsqu'une session est active et que sa fenêtre passe en arrière-plan.
 
 Les suspects affichés côté client sont des copies visuelles sans collision. Les actions sont toutefois exécutées par l'hôte sur ses vrais personnages, puis le résultat est renvoyé au client.
 
@@ -90,9 +93,9 @@ Ou modifier la valeur correspondante dans `PrecinctMP.csproj`.
 
 ## Compiler
 
-La v0.6.5 modifie le format réseau et ajoute de nouvelles références dans `PrecinctMP.csproj`. L'hôte et tous les clients doivent utiliser exactement la même version.
+La v0.7.0 modifie le format réseau et ajoute de nouvelles références dans `PrecinctMP.csproj`. L'hôte et tous les clients doivent utiliser exactement la même version.
 
-1. Remplace l'ensemble du projet par les fichiers de la v0.6.5, y compris `PrecinctMP.csproj`.
+1. Remplace l'ensemble du projet par les fichiers de la v0.7.0, y compris `PrecinctMP.csproj`.
 2. Supprime les dossiers `bin` et `obj` afin d'éviter de conserver une ancienne configuration ou des anciennes références.
 3. Lance le jeu une fois avec MelonLoader.
 4. Vérifie que `MelonLoader\Il2CppAssemblies\` contient des DLL.
@@ -118,7 +121,7 @@ Lance le jeu et charge une partie. Les raccourcis sont les suivants :
 |---|---|
 | F8 | Ouvre « DÉBUTER UNE SESSION MULTIJOUEUR ». Permet de choisir le port et de démarrer ou arrêter la session. |
 | F9 | Ouvre « REJOINDRE UNE SESSION ». Permet de saisir l'adresse IP et le port. |
-| F6 | Ouvre « TOUCHES DU MOD » pour personnaliser les touches des actions et de la radio. |
+| F6 | Ouvre « TOUCHES DU MOD » pour personnaliser les touches des actions, de la radio et du mode passager. |
 | Entrée | Valide la fenêtre active. |
 | Échap | Ferme la fenêtre active. |
 | F10 | Quitte la session multijoueur. |
@@ -169,6 +172,25 @@ Lorsqu'un client se trouve à proximité de l'hôte, le mod crée une zone commu
 - les véhicules du joueur, de la police, des missions et les voitures des suspects ne sont pas remplacés par le trafic partagé.
 
 Les véhicules partagés ont une forme solide et peuvent être percutés. Hors de la zone commune, chaque joueur conserve le trafic généré par sa propre partie.
+
+## Mode passager
+
+Un joueur à pied peut monter dans la voiture d'un autre joueur lorsqu'il se trouve à proximité. La touche par défaut est **G** ; elle permet également de descendre.
+
+Pendant le trajet :
+
+- le personnage passager est masqué dans sa propre partie ;
+- sa physique et ses commandes sont désactivées ;
+- il est placé à chaque image sur le siège passager de la voiture distante ;
+- les autres joueurs voient l'état « passager de [pseudo] » et ne voient plus ce joueur comme un personnage indépendant.
+
+Le passager descend automatiquement si le conducteur quitte sa voiture ou se déconnecte. La touche peut être modifiée depuis F6 ou dans `MelonPreferences.cfg` avec `KeyPassenger`.
+
+## Jeu en arrière-plan
+
+Pendant une session active, le mod empêche le jeu de se mettre en pause lorsque sa fenêtre perd le focus. Cela permet notamment de tester deux fenêtres du jeu sur le même PC et d'éviter de figer un joueur après un `Alt+Tab`.
+
+Le comportement normal du jeu est restauré lorsqu'aucune session multijoueur n'est active. L'option est mémorisée dans `MelonPreferences.cfg` avec `RunInBackground` et est activée par défaut.
 
 ## Incidents partagés
 
@@ -332,6 +354,8 @@ src/
   ClientActions.cs Actions demandées par le client et invite à l'écran
   HostActions.cs   Validation et exécution des actions chez l'hôte
 	KeysDialog.cs    Fenêtre F6 de personnalisation des touches
+  PassengerMode.cs Mode passager dans la voiture d'un autre joueur
+  BackgroundRunner.cs Maintien du jeu actif en arrière-plan
 	BackupProtocol.cs Format des appels et réponses radio
   BackupRadio.cs   Gestion des appels de renfort entre joueurs
   RadioDialog.cs   Fenêtre de sélection d'un appel radio
@@ -361,7 +385,8 @@ mod_dll/
 | 0.3.0 | Incidents et suspects de l'hôte visibles par le client | ✅ Écrit, à compiler et tester |
 | 0.4.0 | Actions sur les suspects : se rendre, plaquer, menotter, fouiller et tirer | ✅ Écrit |
 | 0.4.1 | Personnalisation des touches des actions avec F6 | ✅ Écrit, à compiler et tester |
-| 0.6.5 | Appels radio et trafic partagé autour des joueurs | ✅ Écrit, à compiler et tester |
+| 0.6.5 | Appels radio et trafic partagé autour des joueurs | ✅ Écrit |
+| 0.7.0 | Mode passager et jeu actif en arrière-plan | ✅ Écrit, à compiler et tester |
 | 3.1 | Synchronisation avancée des gyrophares, sirènes et collisions | ⏳ Prévu |
 | 4.0 | Progression complète des incidents et du monde partagé | ⏳ Prévu |
 | Plus tard | Trafic, PNJ, heure et météo synchronisés | ⏳ Prévu |
@@ -380,6 +405,8 @@ mod_dll/
 - Les suspects partagés sont visuels côté client et ne possèdent pas de collision locale ; les actions sont exécutées à distance par l'hôte.
 - Le trafic partagé est limité à une zone autour de l'hôte et du client ; chacun retrouve son trafic local hors de cette zone.
 - Les appels radio sont des demandes réseau et ne créent pas encore de renforts contrôlés par l'intelligence artificielle du jeu.
+- Le mode passager utilise une copie visuelle de la voiture distante : il ne crée pas de véritable siège ou de porte réseau dans le jeu.
+- Le comportement en arrière-plan dépend des méthodes de pause et de focus exposées par la version du jeu.
 - Les noms des crimes sont affichés en anglais jusqu'à l'ajout d'une table de traduction basée sur les noms réellement utilisés par le jeu.
 - Au lancement, le log doit indiquer `Blocage des crimes client : 7/7 patchs posés`. Un nombre inférieur à 7 indique qu'il faut fournir `MelonLoader\Latest.log`.
 - Les raccourcis sont lus via l'API Windows et fonctionnent lorsque le jeu est au premier plan.

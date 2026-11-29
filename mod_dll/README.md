@@ -2,7 +2,7 @@
 
 Ce guide explique comment installer **MelonLoader** dans *The Precinct*, puis copier la DLL de PrecinctMP dans le dossier `Mods` du jeu.
 
-**Version du mod : v0.6.5**
+**Version du mod : v0.7.0**
 
 Les fichiers `PrecinctMP.dll` et `LiteNetLib.dll` présents dans ce dossier correspondent à cette version. Utilise toujours les deux DLL de la même archive.
 
