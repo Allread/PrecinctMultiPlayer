@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using MelonLoader;
 using UnityEngine;
 
-[assembly: MelonInfo(typeof(PrecinctMP.Mod), "PrecinctMP", "0.6.0", "Anthony")]
+[assembly: MelonInfo(typeof(PrecinctMP.Mod), "PrecinctMP", "0.6.1", "Anthony")]
 [assembly: MelonGame(null, null)] // nom exact du jeu/éditeur à renseigner une fois connu
 
 namespace PrecinctMP
@@ -26,6 +26,7 @@ namespace PrecinctMP
         private MelonPreferences_Entry<string> _name, _hostIp, _playerObject;
         private MelonPreferences_Entry<int> _port;
         private MelonPreferences_Entry<float> _minVehicleMass, _shotDamage;
+        private MelonPreferences_Entry<bool> _runInBackground;
         private MelonPreferences_Entry<string> _keySurrender, _keyTackle, _keyRestrain, _keySearch, _keyRadio, _keyAccept, _keyRefuse;
         private readonly KeyBindings _keys = new KeyBindings();
         private readonly ClientActions _clientActions = new ClientActions();
@@ -66,6 +67,8 @@ namespace PrecinctMP
             _keyRestrain = cat.CreateEntry("KeyRestrain", "I", "Client : menotter un suspect");
             _keySearch = cat.CreateEntry("KeySearch", "O", "Client : fouiller un suspect");
             _shotDamage = cat.CreateEntry("ShotDamage", 35f, "Client : dégâts d'un tir sur un suspect de l'hôte");
+            _runInBackground = cat.CreateEntry("RunInBackground", true,
+                "Pendant une session : le jeu continue (pas de pause) quand sa fenêtre est en arrière-plan");
             _keyRadio = cat.CreateEntry("KeyRadio", "B", "Ouvrir la radio (appel aux autres joueurs)");
             _keyAccept = cat.CreateEntry("KeyAcceptCall", "N", "Accepter un appel radio");
             _keyRefuse = cat.CreateEntry("KeyRefuseCall", "K", "Refuser un appel radio");
@@ -105,6 +108,7 @@ namespace PrecinctMP
 #endif
 #if IL2CPP
             CrimeSuppression.Install(HarmonyInstance);
+            BackgroundRunner.Install(HarmonyInstance);
             ClientActions.Install(HarmonyInstance);
             _hostActions = new HostActions(_hostCrimes,
                 id => _remotes.TryGetPosition(id, out var p) ? p : (Vector3?)null);
@@ -141,6 +145,7 @@ namespace PrecinctMP
         public override void OnUpdate()
         {
             HandleKeys();
+            BackgroundRunner.Update(_runInBackground.Value && _session.IsActive);
             _joinDialog.Tick();
             _hostDialog.Tick();
             _keysDialog.Tick();
@@ -232,7 +237,7 @@ namespace PrecinctMP
 
             string traffic = TrafficStatus();
             int extra = (_world.Status.Length > 0 ? 1 : 0) + (traffic.Length > 0 ? 1 : 0);
-            GUI.Box(new Rect(10, 10, 330, 70 + (_feed.Count + extra) * 18), "PrecinctMP 0.6.0");
+            GUI.Box(new Rect(10, 10, 330, 70 + (_feed.Count + extra) * 18), "PrecinctMP 0.6.1");
             GUI.Label(new Rect(20, 32, 310, 20), $"Réseau : {status}");
             GUI.Label(new Rect(20, 50, 310, 20), $"Local : {player} — {_remotes.Count} autre(s) joueur(s)");
             int line = 0;
@@ -256,6 +261,7 @@ namespace PrecinctMP
         public override void OnApplicationQuit()
         {
             _clientTraffic.Clear();
+            BackgroundRunner.Update(false);
             _joinDialog.Close();
             _hostDialog.Close();
             _keysDialog.Close();
