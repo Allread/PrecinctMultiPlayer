@@ -22,15 +22,38 @@ namespace PrecinctMP
         public static void Install(HarmonyLib.Harmony harmony)
         {
 #if IL2CPP
+            int ok = 0;
+            // 1. Le jeu demande « puis-je me mettre en pause quand le focus est perdu ? » -> non
+            ok += Patch(harmony, typeof(Il2Cpp.UIManager), "CanPauseOnApplicationLoseFocus", postfix: nameof(CanPausePostfix));
+            // 2. Notification de perte de focus (jeu et menus) -> ignorée
+            ok += Patch(harmony, typeof(Il2Cpp.UIManager), "OnApplicationFocus", prefix: nameof(FocusPrefix));
+            ok += Patch(harmony, typeof(Il2Cpp.FrontendMenuController), "OnApplicationFocus", prefix: nameof(FocusPrefix));
+            MelonLogger.Msg($"[MP] Jeu en arrière-plan : {ok}/3 patchs posés.");
+#endif
+        }
+
+        private static int Patch(HarmonyLib.Harmony h, Type type, string method, string prefix = null, string postfix = null)
+        {
             try
             {
-                var target = HarmonyLib.AccessTools.Method(typeof(Il2Cpp.UIManager), "OnApplicationFocus");
-                if (target == null) { MelonLogger.Warning("[MP] UIManager.OnApplicationFocus introuvable : pause auto non bloquée."); return; }
-                harmony.Patch(target, prefix: new HarmonyLib.HarmonyMethod(typeof(BackgroundRunner).GetMethod(nameof(FocusPrefix))));
-                MelonLogger.Msg("[MP] Jeu en arrière-plan : patch posé.");
+                var target = HarmonyLib.AccessTools.Method(type, method);
+                if (target == null) { MelonLogger.Warning($"[MP] {type.Name}.{method} introuvable."); return 0; }
+                h.Patch(target,
+                    prefix: prefix != null ? new HarmonyLib.HarmonyMethod(typeof(BackgroundRunner).GetMethod(prefix)) : null,
+                    postfix: postfix != null ? new HarmonyLib.HarmonyMethod(typeof(BackgroundRunner).GetMethod(postfix)) : null);
+                return 1;
             }
-            catch (Exception e) { MelonLogger.Warning("[MP] Patch de la pause auto impossible : " + e.Message); }
-#endif
+            catch (Exception e)
+            {
+                MelonLogger.Warning($"[MP] Patch {type.Name}.{method} impossible : {e.Message}");
+                return 0;
+            }
+        }
+
+        /// <summary>Harmony : pendant une session, le jeu n'a jamais le droit de se mettre en pause sur perte de focus.</summary>
+        public static void CanPausePostfix(ref bool __result)
+        {
+            if (Active) __result = false;
         }
 
         /// <summary>Harmony : false = ne pas exécuter la méthode du jeu (pas de menu pause).</summary>
