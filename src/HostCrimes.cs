@@ -216,6 +216,8 @@ namespace PrecinctMP
                 s.VehRot = vt.rotation;
                 s.VehVel = rb != null ? rb.velocity : Vector3.zero;
                 s.VehicleType = (int)vc.GetVehicleType();
+                s.VehPrefab = VehicleVisual.PrefabNameOf(vc);
+                s.VehPaint = VehicleVisual.PaintIdOf(vc);
                 return s;
             }
 

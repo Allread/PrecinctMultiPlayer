@@ -29,6 +29,8 @@ namespace PrecinctMP
         public Quaternion VehRot;
         public Vector3 VehVel;
         public int VehicleType;
+        public string VehPrefab;
+        public string VehPaint;
         public float[] Anim;
         public byte AnimParamCount;
         public AnimatorSync.LayerState[] AnimStates;
@@ -129,6 +131,8 @@ namespace PrecinctMP
                     Net.PutQuat(w, s.VehRot);
                     Net.PutVec(w, s.VehVel);
                     w.Put((short)s.VehicleType);
+                    w.Put(s.VehPrefab ?? "", 48);
+                    w.Put(s.VehPaint ?? "", 32);
                 }
                 else
                 {
@@ -160,6 +164,8 @@ namespace PrecinctMP
                     s.VehRot = Net.GetQuat(r);
                     s.VehVel = Net.GetVec(r);
                     s.VehicleType = r.GetShort();
+                    s.VehPrefab = r.GetString(48);
+                    s.VehPaint = r.GetString(32);
                 }
                 else
                 {

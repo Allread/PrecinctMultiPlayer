@@ -37,6 +37,8 @@ namespace PrecinctMP
         public int VehicleType;  // Il2Cpp.VehicleManager.VehicleType
         public int Livery;       // Il2Cpp.CustomisationManager.VehicleLiveryCustomisation
         public byte Siren;       // Il2Cpp.Siren.SirenState (0 = éteinte)
+        public string VehPrefab; // nom du modèle de la voiture
+        public string VehPaint;  // identifiant de la peinture
         public float[] Anim;     // à pied : paramètres Animator + poids des calques (voir AnimatorSync)
         public byte AnimParamCount;
         public AnimatorSync.LayerState[] AnimStates; // état joué par calque (actions ponctuelles)
@@ -59,6 +61,8 @@ namespace PrecinctMP
                 w.Put((short)VehicleType);
                 w.Put((byte)Livery);
                 w.Put(Siren);
+                w.Put(VehPrefab ?? "", 48);
+                w.Put(VehPaint ?? "", 32);
             }
             if (hasAnim)
             {
@@ -91,6 +95,8 @@ namespace PrecinctMP
                 s.VehicleType = r.GetShort();
                 s.Livery = r.GetByte();
                 s.Siren = r.GetByte();
+                s.VehPrefab = r.GetString(48);
+                s.VehPaint = r.GetString(32);
             }
             if ((flags & 2) != 0)
             {
@@ -110,7 +116,7 @@ namespace PrecinctMP
 
     public static class Net
     {
-        public const int ProtocolVersion = 10;
+        public const int ProtocolVersion = 11;
         public const string ConnectionKey = "PrecinctMP";
 
         public static void PutVec(NetDataWriter w, Vector3 v) { w.Put(v.x); w.Put(v.y); w.Put(v.z); }

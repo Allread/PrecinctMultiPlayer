@@ -26,6 +26,8 @@ namespace PrecinctMP
             public GameObject Go;
             public int Type, Livery;
             public string Prefab;
+            public string PaintApplied;
+            public int PaintTries;
             public TrafficCar Last;
             public float LastTime;
         }
@@ -94,6 +96,11 @@ namespace PrecinctMP
             {
                 if (car.Go == null || now - car.LastTime > CarTimeout) { (gone ??= new List<ushort>()).Add(car.Id); continue; }
                 var s = car.Last;
+                if (car.PaintApplied != s.Paint && car.PaintTries < 5)
+                {
+                    car.PaintTries++;
+                    if (VehicleVisual.ApplyPaint(car.Go, s.Paint)) { car.PaintApplied = s.Paint; car.PaintTries = 0; }
+                }
                 Vector3 target = s.Pos + s.Vel * Mathf.Min(now - car.LastTime, 0.25f);
                 var t = car.Go.transform;
                 if ((t.position - target).sqrMagnitude > 25f * 25f) t.SetPositionAndRotation(target, s.Rot);

@@ -74,6 +74,8 @@ namespace PrecinctMP
                 s.Livery = (int)v.GetCurrentlyAppliedLivery();
                 var siren = v.GetCurrentSiren();
                 s.Siren = siren != null ? (byte)siren.GetState() : (byte)0;
+                s.VehPrefab = VehicleVisual.PrefabNameOf(v);
+                s.VehPaint = VehicleVisual.PaintIdOf(v);
             }
             catch (Exception e) { WarnOnce("lecture du véhicule", e); }
         }

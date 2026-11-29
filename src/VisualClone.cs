@@ -15,7 +15,7 @@ namespace PrecinctMP
     {
         private static GameObject _staging;
 
-        public static GameObject Create(GameObject source, string name, bool keepAnimator)
+        public static GameObject Create(GameObject source, string name, bool keepAnimator, string[] keepTypeNames = null)
         {
             if (source == null) return null;
             try
@@ -30,7 +30,7 @@ namespace PrecinctMP
 
                 var clone = Object.Instantiate(source, _staging.transform);
                 clone.name = name;
-                Strip(clone, keepAnimator);
+                Strip(clone, keepAnimator, keepTypeNames);
                 clone.transform.SetParent(null, false);
                 // La source peut être une voiture inactive (réserve du jeu) : la copie, vidée
                 // de ses scripts, peut être activée sans risque.
@@ -49,28 +49,42 @@ namespace PrecinctMP
         /// Plusieurs passes car certains composants en exigent d'autres
         /// (RequireComponent) et ne peuvent être supprimés qu'après eux.
         /// </summary>
-        private static void Strip(GameObject root, bool keepAnimator)
+        private static void Strip(GameObject root, bool keepAnimator, string[] keepTypeNames)
         {
             for (int pass = 0; pass < 5; pass++)
             {
                 int removed = 0;
                 foreach (var c in root.GetComponentsInChildren<Component>(true))
                 {
-                    if (c == null || Keep(c, pass, keepAnimator)) continue;
+                    if (c == null || Keep(c, pass, keepAnimator, keepTypeNames)) continue;
                     try { Object.DestroyImmediate(c); removed++; } catch { /* dépendance : passe suivante */ }
                 }
                 if (removed == 0 && pass > 0) break;
             }
         }
 
-        private static bool Keep(Component c, int pass, bool keepAnimator)
+        private static bool Keep(Component c, int pass, bool keepAnimator, string[] keepTypeNames)
         {
+            if (keepTypeNames != null && keepTypeNames.Length > 0)
+            {
+                string tn = TypeName(c);
+                foreach (var k in keepTypeNames) if (tn == k) return true;
+            }
             if (Is<Transform>(c) || Is<MeshFilter>(c) || Is<MeshRenderer>(c)
                 || Is<SkinnedMeshRenderer>(c) || Is<LODGroup>(c)) return true;
             if (keepAnimator && Is<Animator>(c)) return true;
             // Rigidbody en dernier (joints, roues, ragdoll en dépendent)
             if (pass == 0 && (Is<Rigidbody>(c) || Is<Joint>(c))) return true;
             return false;
+        }
+
+        private static string TypeName(Component c)
+        {
+#if IL2CPP
+            try { return c.GetIl2CppType().Name; } catch { return ""; }
+#else
+            return c.GetType().Name;
+#endif
         }
 
 #if IL2CPP

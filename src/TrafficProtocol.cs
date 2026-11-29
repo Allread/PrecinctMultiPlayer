@@ -14,7 +14,8 @@ namespace PrecinctMP
         public Vector3 Pos;
         public Quaternion Rot;
         public Vector3 Vel;
-        public string Prefab;        // nom du modèle chez l'hôte (repli si le type ne suffit pas)
+        public string Prefab;        // nom du modèle chez l'hôte
+        public string Paint;         // identifiant de la peinture (RandomMaterialSwap)
     }
 
     /// <summary>
@@ -51,6 +52,7 @@ namespace PrecinctMP
                 Net.PutQuat(w, c.Rot);
                 Net.PutVec(w, c.Vel);
                 w.Put(c.Prefab ?? "", 48);
+                w.Put(c.Paint ?? "", 32);
                 if (w.Length > MaxPacketBytes && written > 0) { w.SetPosition(before); break; }
                 written++;
             }
@@ -77,6 +79,7 @@ namespace PrecinctMP
                     Rot = Net.GetQuat(r),
                     Vel = Net.GetVec(r),
                     Prefab = r.GetString(48),
+                    Paint = r.GetString(32),
                 });
             }
         }

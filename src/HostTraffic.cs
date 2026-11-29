@@ -167,6 +167,7 @@ namespace PrecinctMP
                     Rot = t.rotation,
                     Vel = vel,
                     Prefab = PrefabName(vc),
+                    Paint = VehicleVisual.PaintIdOf(vc),
                 }, (important ? 0f : 1000f) + dist));
             }
             scored.Sort((a, b) => a.score.CompareTo(b.score));

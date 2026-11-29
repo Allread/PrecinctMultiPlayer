@@ -46,6 +46,8 @@ namespace PrecinctMP
             public float NextModelTry;
             public GameObject Car;
             public int CarType = -1;
+            public string CarPrefab, CarPaint;
+            public int PaintTries;
         }
 
         private readonly Dictionary<ushort, Suspect> _suspects = new Dictionary<ushort, Suspect>();
@@ -64,7 +66,7 @@ namespace PrecinctMP
                     v.Capsule.transform.SetPositionAndRotation(s.Pos + Vector3.up * 0.9f, s.Rot);
                     _suspects[s.Id] = v;
                 }
-                if (s.InVehicle && s.VehicleType != v.CarType) RebuildCar(v, s);
+                if (s.InVehicle && (s.VehicleType != v.CarType || (s.VehPrefab ?? "") != (v.CarPrefab ?? ""))) RebuildCar(v, s);
                 v.Last = s;
                 v.LastTime = Time.time;
             }
@@ -91,6 +93,11 @@ namespace PrecinctMP
                 if (s.InVehicle)
                 {
                     if (v.Car == null) continue;
+                    if (v.CarPaint != s.VehPaint && v.PaintTries < 5)
+                    {
+                        v.PaintTries++;
+                        if (VehicleVisual.ApplyPaint(v.Car, s.VehPaint)) { v.CarPaint = s.VehPaint; v.PaintTries = 0; }
+                    }
                     var t = v.Car.transform;
                     Vector3 target = s.VehPos + s.VehVel * Mathf.Min(now - v.LastTime, 0.25f);
                     if ((t.position - target).sqrMagnitude > 30f * 30f) t.SetPositionAndRotation(target, s.VehRot);
@@ -220,7 +227,10 @@ namespace PrecinctMP
         private static void RebuildCar(Suspect v, SuspectState s)
         {
             v.CarType = s.VehicleType;
-            var car = s.VehicleType > 0 ? VehicleVisual.Create(s.VehicleType, 0, $"MP_SuspectCar_{v.Id}") : null;
+            v.CarPrefab = s.VehPrefab;
+            v.CarPaint = null;
+            v.PaintTries = 0;
+            var car = VehicleVisual.Create(s.VehicleType, 0, $"MP_SuspectCar_{v.Id}", s.VehPrefab);
             if (car == null) car = Ghost(PrimitiveType.Cube, $"MP_SuspectCar_{v.Id}", new Vector3(1.9f, 1.4f, 4.7f), Color.gray);
             car.transform.SetPositionAndRotation(s.VehPos, s.VehRot);
             if (v.Car != null) Object.Destroy(v.Car);

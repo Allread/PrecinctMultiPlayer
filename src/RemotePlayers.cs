@@ -25,6 +25,8 @@ namespace PrecinctMP
             public float LastTime;
             public bool HasState;
             public int CarType = -1, CarLivery = -1;
+            public string CarPrefab, CarPaint;
+            public int PaintTries;
             public float NextModelTry;
 
             public Transform BodyRoot => Model != null ? Model.transform : Capsule.transform;
@@ -90,7 +92,7 @@ namespace PrecinctMP
         {
             if (!_remotes.TryGetValue(s.Id, out var r)) { Add(s.Id, "Joueur " + s.Id); r = _remotes[s.Id]; }
             if (r.HasState && s.Seq <= r.Last.Seq) return; // paquet en retard
-            if (s.InVehicle && (s.VehicleType != r.CarType || s.Livery != r.CarLivery))
+            if (s.InVehicle && (s.VehicleType != r.CarType || s.Livery != r.CarLivery || (s.VehPrefab ?? "") != (r.CarPrefab ?? "")))
                 RebuildCar(r, s);
             r.Last = s;
             r.LastTime = Time.time;
@@ -120,6 +122,11 @@ namespace PrecinctMP
 
                 if (s.InVehicle)
                 {
+                    if (r.CarPaint != s.VehPaint && r.PaintTries < 5)
+                    {
+                        r.PaintTries++;
+                        if (VehicleVisual.ApplyPaint(r.Car, s.VehPaint)) { r.CarPaint = s.VehPaint; r.PaintTries = 0; }
+                    }
                     Vector3 target = s.VehPos + s.VehVel * age; // extrapolation courte
                     var t = r.Car.transform;
                     if ((t.position - target).sqrMagnitude > 30f * 30f) t.SetPositionAndRotation(target, s.VehRot);
@@ -201,9 +208,12 @@ namespace PrecinctMP
         {
             r.CarType = s.VehicleType;
             r.CarLivery = s.Livery;
-            if (s.VehicleType <= 0) return; // type inconnu : on garde la boîte
+            r.CarPrefab = s.VehPrefab;
+            r.CarPaint = null;
+            r.PaintTries = 0;
+            if (s.VehicleType <= 0 && string.IsNullOrEmpty(s.VehPrefab)) return; // inconnu : on garde la boîte
 
-            var model = VehicleVisual.Create(s.VehicleType, s.Livery, $"MP_Car_{r.Id}");
+            var model = VehicleVisual.Create(s.VehicleType, s.Livery, $"MP_Car_{r.Id}", s.VehPrefab);
             if (model == null) return;
 
             Vector3 pos = r.Car.transform.position;
