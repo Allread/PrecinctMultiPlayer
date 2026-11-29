@@ -51,6 +51,9 @@ namespace PrecinctMP
         private readonly List<IncidentInfo> _incidents = new List<IncidentInfo>();
         private readonly List<SuspectState> _suspects = new List<SuspectState>();
 
+        /// <summary>Véhicules des suspects (déjà envoyés avec eux : à exclure du trafic partagé).</summary>
+        public readonly HashSet<IntPtr> SuspectVehicles = new HashSet<IntPtr>();
+
         public int IncidentCount => _incidents.Count;
         public int SuspectCount => _suspects.Count;
 
@@ -98,6 +101,7 @@ namespace PrecinctMP
             _incidents.Clear();
             _suspects.Clear();
             _live.Clear();
+            SuspectVehicles.Clear();
 
             var list = _crimes.CurrentAmbientCrimes();
             if (list == null) return;
@@ -204,6 +208,7 @@ namespace PrecinctMP
 
             if (vc != null)
             {
+                SuspectVehicles.Add(vc.Pointer);
                 s.InVehicle = true;
                 var rb = vc.GetRigidbody();
                 var vt = rb != null ? rb.transform : vc.transform;

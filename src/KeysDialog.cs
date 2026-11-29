@@ -9,26 +9,22 @@ namespace PrecinctMP
     /// </summary>
     public class KeysDialog : ModalDialog
     {
-        protected override float Width => 440f;
-        protected override float Height => 300f;
+        private const float RowH = 30f;
+
+        protected override float Width => 460f;
+        protected override float Height => 150f + KeyBindings.Labels.Length * RowH;
         protected override string Title => "TOUCHES DU MOD";
 
-        private static readonly string[] Labels = { "Ordre de se rendre", "Plaquer", "Menotter", "Fouiller" };
-        private static readonly string[] Defaults = { "Y", "U", "I", "O" };
-
-        private readonly string[] _keys = new string[4];
+        private string[] _keys = new string[KeyBindings.Labels.Length];
         private int _listening = -1;
         private string _error = "";
 
-        /// <summary>Appelé à l'enregistrement avec les 4 touches (ordre de Labels).</summary>
+        /// <summary>Appelé à l'enregistrement avec toutes les touches (ordre de KeyBindings.Labels).</summary>
         public System.Action<string[]> OnSave;
 
         public void Open(KeyBindings current)
         {
-            _keys[0] = current.Surrender;
-            _keys[1] = current.Tackle;
-            _keys[2] = current.Restrain;
-            _keys[3] = current.Search;
+            _keys = current.ToArray();
             _listening = -1;
             _error = "";
             Show();
@@ -53,33 +49,30 @@ namespace PrecinctMP
 
         protected override void DrawContent(float x, float y)
         {
-            float row = y + 40;
-            GUI.Label(new Rect(x + 20, row, Width - 40, 22), "Actions du client sur les suspects de l'hôte :");
-            row += 30;
-
-            for (int i = 0; i < Labels.Length; i++)
+            float row = y + 36;
+            for (int i = 0; i < _keys.Length; i++)
             {
-                GUI.Label(new Rect(x + 30, row, 170, 24), Labels[i]);
+                GUI.Label(new Rect(x + 24, row, 210, 24), KeyBindings.Labels[i]);
                 string shown = _listening == i ? "Appuie sur une touche…" : $"[ {_keys[i]} ]";
-                GUI.Label(new Rect(x + 200, row, 140, 24), shown);
-                if (_listening < 0 && GUI.Button(new Rect(x + Width - 110, row, 90, 24), "Modifier"))
+                GUI.Label(new Rect(x + 240, row, 120, 24), shown);
+                if (_listening < 0 && GUI.Button(new Rect(x + Width - 100, row, 80, 24), "Modifier"))
                 {
                     _listening = i;
                     _error = "";
                 }
-                row += 32;
+                row += RowH;
             }
 
-            GUI.Label(new Rect(x + 20, row + 4, Width - 40, 22),
+            GUI.Label(new Rect(x + 20, row + 6, Width - 40, 22),
                 _error.Length > 0 ? "Erreur : " + _error
                 : _listening >= 0 ? "Échap pour annuler la saisie."
                 : "Évite les touches déjà utilisées par le jeu.");
 
             if (_listening >= 0) return;
             float by = y + Height - 46;
-            if (GUI.Button(new Rect(x + 20, by, 125, 30), "Enregistrer")) OnSubmit();
-            if (GUI.Button(new Rect(x + 157, by, 125, 30), "Par défaut")) { Defaults.CopyTo(_keys, 0); _error = ""; }
-            if (GUI.Button(new Rect(x + Width - 145, by, 125, 30), "Annuler")) Close();
+            if (GUI.Button(new Rect(x + 20, by, 130, 30), "Enregistrer")) OnSubmit();
+            if (GUI.Button(new Rect(x + 165, by, 130, 30), "Par défaut")) { _keys = (string[])KeyBindings.Defaults.Clone(); _error = ""; }
+            if (GUI.Button(new Rect(x + Width - 150, by, 130, 30), "Annuler")) Close();
         }
 
         protected override void OnSubmit()
@@ -89,7 +82,7 @@ namespace PrecinctMP
                 for (int j = i + 1; j < _keys.Length; j++)
                     if (_keys[i] == _keys[j])
                     {
-                        _error = $"« {Labels[i]} » et « {Labels[j]} » ont la même touche ({_keys[i]}).";
+                        _error = $"« {KeyBindings.Labels[i]} » et « {KeyBindings.Labels[j]} » : même touche ({_keys[i]}).";
                         return;
                     }
             Close();

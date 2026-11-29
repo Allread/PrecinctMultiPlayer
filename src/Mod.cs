@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using MelonLoader;
 using UnityEngine;
 
-[assembly: MelonInfo(typeof(PrecinctMP.Mod), "PrecinctMP", "0.4.2", "Anthony")]
+[assembly: MelonInfo(typeof(PrecinctMP.Mod), "PrecinctMP", "0.6.0", "Anthony")]
 [assembly: MelonGame(null, null)] // nom exact du jeu/éditeur à renseigner une fois connu
 
 namespace PrecinctMP
@@ -15,6 +15,8 @@ namespace PrecinctMP
     /// v0.2.2 : monde partagé étape 1 — heure et météo de l'hôte imposées aux clients.
     /// v0.3.0 : étapes 2-3 — crimes/appels et suspects de l'hôte partagés, crimes du client coupés.
     /// v0.4.0 : étape 4 — le client agit sur les suspects (se rendre, plaquer, menotter, fouiller, tirer).
+    /// v0.5.0 : appels radio entre joueurs (renfort, poursuite, coups de feu, officier à terre).
+    /// v0.6.0 : trafic partagé (zone commune près de l'hôte + véhicules importants, collisions).
     ///
     /// F8  = débuter une session   F9 = rejoindre   F10 = quitter
     /// F6  = touches du mod   F7 = diagnostic   F11 = afficher/masquer le HUD
@@ -24,7 +26,7 @@ namespace PrecinctMP
         private MelonPreferences_Entry<string> _name, _hostIp, _playerObject;
         private MelonPreferences_Entry<int> _port;
         private MelonPreferences_Entry<float> _minVehicleMass, _shotDamage;
-        private MelonPreferences_Entry<string> _keySurrender, _keyTackle, _keyRestrain, _keySearch;
+        private MelonPreferences_Entry<string> _keySurrender, _keyTackle, _keyRestrain, _keySearch, _keyRadio, _keyAccept, _keyRefuse;
         private readonly KeyBindings _keys = new KeyBindings();
         private readonly ClientActions _clientActions = new ClientActions();
 
@@ -34,14 +36,18 @@ namespace PrecinctMP
         private readonly List<string> _feed = new List<string>();
         private readonly WorldSync _world = new WorldSync();
         private readonly SharedWorldView _sharedView = new SharedWorldView();
+        private readonly ClientTraffic _clientTraffic = new ClientTraffic();
 #if IL2CPP
         private readonly HostCrimes _hostCrimes = new HostCrimes();
         private HostActions _hostActions;
+        private HostTraffic _hostTraffic;
 #endif
         private readonly JoinDialog _joinDialog = new JoinDialog();
         private readonly HostDialog _hostDialog = new HostDialog();
         private readonly KeysDialog _keysDialog = new KeysDialog();
-        private bool AnyDialogOpen => _joinDialog.IsOpen || _hostDialog.IsOpen || _keysDialog.IsOpen;
+        private readonly RadioDialog _radioDialog = new RadioDialog();
+        private BackupRadio _radio;
+        private bool AnyDialogOpen => _joinDialog.IsOpen || _hostDialog.IsOpen || _keysDialog.IsOpen || _radioDialog.IsOpen;
 
         private const float SendInterval = 1f / 20f;
         private float _nextSend;
@@ -60,18 +66,28 @@ namespace PrecinctMP
             _keyRestrain = cat.CreateEntry("KeyRestrain", "I", "Client : menotter un suspect");
             _keySearch = cat.CreateEntry("KeySearch", "O", "Client : fouiller un suspect");
             _shotDamage = cat.CreateEntry("ShotDamage", 35f, "Client : dégâts d'un tir sur un suspect de l'hôte");
-            _keys.Surrender = _keySurrender.Value; _keys.Tackle = _keyTackle.Value;
-            _keys.Restrain = _keyRestrain.Value; _keys.Search = _keySearch.Value;
+            _keyRadio = cat.CreateEntry("KeyRadio", "B", "Ouvrir la radio (appel aux autres joueurs)");
+            _keyAccept = cat.CreateEntry("KeyAcceptCall", "N", "Accepter un appel radio");
+            _keyRefuse = cat.CreateEntry("KeyRefuseCall", "K", "Refuser un appel radio");
+            var keyEntries = new[] { _keySurrender, _keyTackle, _keyRestrain, _keySearch, _keyRadio, _keyAccept, _keyRefuse };
+            _keys.FromArray(System.Array.ConvertAll(keyEntries, e => e.Value));
 
             _keysDialog.OnSave = k =>
             {
-                _keySurrender.Value = _keys.Surrender = k[0];
-                _keyTackle.Value = _keys.Tackle = k[1];
-                _keyRestrain.Value = _keys.Restrain = k[2];
-                _keySearch.Value = _keys.Search = k[3];
+                for (int i = 0; i < keyEntries.Length; i++) keyEntries[i].Value = k[i];
+                _keys.FromArray(k);
                 MelonPreferences.Save();
-                Feed($"Touches : se rendre {k[0]}, plaquer {k[1]}, menotter {k[2]}, fouiller {k[3]}");
+                Feed("Touches enregistrées.");
             };
+
+            // Radio entre joueurs
+            _radio = new BackupRadio(_session, NameOf,
+                id => _remotes.TryGetPosition(id, out var p) ? p : (Vector3?)null, Feed);
+            _radioDialog.OnCall = kind =>
+            {
+                if (_local.Player != null) _radio.SendCall(kind, _local.Vehicle != null ? _local.Vehicle.position : _local.Player.position);
+            };
+            _radioDialog.OnCancelCall = () => _radio.CancelMyCall();
 
             _session.StateReceived += _remotes.OnState;
             _session.PlayerJoined += (id, n) => { _remotes.Add(id, n); Feed($"{n} a rejoint la patrouille"); };
@@ -82,6 +98,11 @@ namespace PrecinctMP
             _session.IncidentsReceived += _sharedView.OnIncidents;
             _session.SuspectsReceived += _sharedView.OnSuspects;
             _session.ActionResultReceived += r => Feed((r.Ok ? "" : "Refusé : ") + r.Message);
+            _session.TrafficReceived += _clientTraffic.OnTraffic;
+#if IL2CPP
+            _hostTraffic = new HostTraffic(_hostCrimes,
+                id => _remotes.TryGetPosition(id, out var tp) ? tp : (Vector3?)null);
+#endif
 #if IL2CPP
             CrimeSuppression.Install(HarmonyInstance);
             ClientActions.Install(HarmonyInstance);
@@ -123,6 +144,7 @@ namespace PrecinctMP
             _joinDialog.Tick();
             _hostDialog.Tick();
             _keysDialog.Tick();
+            _radioDialog.Tick();
 
             _session.Poll();
             LogPlayerDetection();
@@ -134,18 +156,27 @@ namespace PrecinctMP
 
             // Monde partagé : l'hôte envoie ses crimes/suspects, le client coupe les siens
 #if IL2CPP
-            if (_session.IsHost) _hostCrimes.Tick(_session);
+            if (_session.IsHost)
+            {
+                _hostCrimes.Tick(_session);
+                _hostTraffic.Tick(_session); // après les crimes : connaît les voitures des suspects
+            }
             bool clientConnected = _session.IsActive && !_session.IsHost && _session.IsConnected;
             CrimeSuppression.SetActive(clientConnected);
 #endif
             if (!_session.IsActive)
             {
                 if (_sharedView.SuspectCount > 0 || _sharedView.IncidentCount > 0) _sharedView.Clear();
+                _radio.Clear();
 #if IL2CPP
                 if (_hostCrimes.IncidentCount > 0 || _hostCrimes.SuspectCount > 0) _hostCrimes.Reset();
+                _hostTraffic.Reset();
 #endif
             }
             _sharedView.Update();
+            if (!_session.IsActive) { if (_clientTraffic.Count > 0 || _clientTraffic.ZoneActive) _clientTraffic.Clear(); }
+            else if (!_session.IsHost) _clientTraffic.Update();
+            _radio.Update(_local.Player != null ? (_local.Vehicle != null ? _local.Vehicle.position : _local.Player.position) : (Vector3?)null);
             if (!AnyDialogOpen) _clientActions.Update(_session, _sharedView, _local, _keys, _shotDamage.Value);
 
             if (_session.IsConnected && Time.unscaledTime >= _nextSend)
@@ -171,6 +202,7 @@ namespace PrecinctMP
                 _joinDialog.Close();
                 _hostDialog.Close();
                 _keysDialog.Close();
+                _radioDialog.Close();
                 LoggerInstance.Warning("HUD désactivé (IMGUI indisponible) : " + e.Message);
             }
         }
@@ -181,11 +213,13 @@ namespace PrecinctMP
             {
                 _sharedView.DrawSuspectLabels();
                 _clientActions.DrawPrompt();
+                _radio.Draw(_keys);
                 _sharedView.DrawHud(Screen.width - 350, 10);
             }
             if (_joinDialog.IsOpen) { _joinDialog.Draw(); return; }
             if (_hostDialog.IsOpen) { _hostDialog.Draw(); return; }
             if (_keysDialog.IsOpen) { _keysDialog.Draw(); return; }
+            if (_radioDialog.IsOpen) { _radioDialog.Draw(); return; }
             _remotes.DrawLabels();
 
             string status = !_session.IsActive ? "hors ligne (F8 héberger / F9 rejoindre)"
@@ -196,21 +230,36 @@ namespace PrecinctMP
                 : _local.Vehicle != null ? $"en voiture ({_local.VehicleName})" : "à pied";
             if (_local.Player != null) player += _local.UsingGameApi ? "" : " [mode générique]";
 
-            GUI.Box(new Rect(10, 10, 330, 70 + (_feed.Count + (_world.Status.Length > 0 ? 1 : 0)) * 18), "PrecinctMP 0.4.2");
+            string traffic = TrafficStatus();
+            int extra = (_world.Status.Length > 0 ? 1 : 0) + (traffic.Length > 0 ? 1 : 0);
+            GUI.Box(new Rect(10, 10, 330, 70 + (_feed.Count + extra) * 18), "PrecinctMP 0.6.0");
             GUI.Label(new Rect(20, 32, 310, 20), $"Réseau : {status}");
             GUI.Label(new Rect(20, 50, 310, 20), $"Local : {player} — {_remotes.Count} autre(s) joueur(s)");
             int line = 0;
             if (_world.Status.Length > 0)
                 GUI.Label(new Rect(20, 72 + line++ * 18, 310, 20), "Monde : " + _world.Status);
+            if (traffic.Length > 0)
+                GUI.Label(new Rect(20, 72 + line++ * 18, 310, 20), "Trafic : " + traffic);
             for (int i = 0; i < _feed.Count; i++)
                 GUI.Label(new Rect(20, 72 + line++ * 18, 310, 20), _feed[i]);
         }
 
+        private string TrafficStatus()
+        {
+            if (!_session.IsActive) return "";
+#if IL2CPP
+            if (_session.IsHost) return _session.HasClients ? $"{_hostTraffic.LastSentCount} voiture(s) partagée(s)" : "";
+#endif
+            return _clientTraffic.ZoneActive ? $"zone commune — {_clientTraffic.Count} voiture(s) de l'hôte" : "chacun son trafic (hôte loin)";
+        }
+
         public override void OnApplicationQuit()
         {
+            _clientTraffic.Clear();
             _joinDialog.Close();
             _hostDialog.Close();
             _keysDialog.Close();
+            _radioDialog.Close();
 #if IL2CPP
             CrimeSuppression.SetActive(false);
 #endif
@@ -223,20 +272,35 @@ namespace PrecinctMP
             {
                 if (_guiBroken) { _remotes.Clear(); _session.Host(_port.Value, _name.Value); } // pas d'IMGUI : démarrage direct
                 else if (_hostDialog.IsOpen) _hostDialog.Close();
-                else { _joinDialog.Close(); _keysDialog.Close(); _hostDialog.Open(_port.Value, _session.IsActive && _session.IsHost); }
+                else { _joinDialog.Close(); _keysDialog.Close(); _radioDialog.Close(); _hostDialog.Open(_port.Value, _session.IsActive && _session.IsHost); }
             }
             if (Hotkeys.Pressed(Hotkeys.F9))
             {
                 if (_guiBroken) { _remotes.Clear(); _session.Join(_hostIp.Value, _port.Value, _name.Value); } // pas d'IMGUI : connexion directe
                 else if (_joinDialog.IsOpen) _joinDialog.Close();
-                else { _hostDialog.Close(); _keysDialog.Close(); _joinDialog.Open(_hostIp.Value, _port.Value); }
+                else { _hostDialog.Close(); _keysDialog.Close(); _radioDialog.Close(); _joinDialog.Open(_hostIp.Value, _port.Value); }
             }
             if (Hotkeys.Pressed(Hotkeys.F6) && !_guiBroken)
             {
                 if (_keysDialog.IsOpen) _keysDialog.Close();
-                else { _joinDialog.Close(); _hostDialog.Close(); _keysDialog.Open(_keys); }
+                else { _joinDialog.Close(); _hostDialog.Close(); _radioDialog.Close(); _keysDialog.Open(_keys); }
             }
             if (Hotkeys.Pressed(Hotkeys.F10)) { _session.Stop(); _remotes.Clear(); }
+
+            // Radio : touches lettres, ignorées quand une fenêtre du mod est ouverte
+            if (!AnyDialogOpen && !_guiBroken)
+            {
+                if (Hotkeys.Pressed(_keys.RadioVk))
+                {
+                    if (_session.IsConnected) _radioDialog.Open(_radio.HasActiveCall);
+                    else Feed("Radio : lance ou rejoins une session d'abord (F8 / F9).");
+                }
+                if (_radio.HasPendingCall)
+                {
+                    if (Hotkeys.Pressed(_keys.AcceptVk)) _radio.Answer(true);
+                    else if (Hotkeys.Pressed(_keys.RefuseVk)) _radio.Answer(false);
+                }
+            }
             if (Hotkeys.Pressed(Hotkeys.F7)) SafeDump();
             if (Hotkeys.Pressed(Hotkeys.F11)) _showHud = !_showHud;
         }

@@ -17,6 +17,10 @@ namespace PrecinctMP
         Suspects = 9,     // hôte -> clients : suspects des crimes (10 Hz)
         Action = 10,      // client -> hôte : action sur un suspect (menotter, plaquer, tirer...)
         ActionResult = 11,// hôte -> client : résultat de l'action
+        BackupCall = 12,  // tous : appel radio (renfort, poursuite, coups de feu, officier à terre)
+        BackupReply = 13, // tous : réponse à un appel (accepte / refuse / sur place)
+        BackupCancel = 14,// tous : fin d'alerte
+        Traffic = 15,     // hôte -> un client : voitures du trafic dans la zone commune (10 Hz)
     }
 
     /// <summary>État d'un joueur à un instant donné.</summary>
@@ -106,7 +110,7 @@ namespace PrecinctMP
 
     public static class Net
     {
-        public const int ProtocolVersion = 7;
+        public const int ProtocolVersion = 9;
         public const string ConnectionKey = "PrecinctMP";
 
         public static void PutVec(NetDataWriter w, Vector3 v) { w.Put(v.x); w.Put(v.y); w.Put(v.z); }

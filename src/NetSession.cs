@@ -29,6 +29,12 @@ namespace PrecinctMP
         /// <summary>Hôte : un client demande une action (id du client, demande).</summary>
         public event Action<byte, ActionRequest> ActionRequested;
         public event Action<ActionResult> ActionResultReceived;
+        public event Action<BackupCall> BackupCallReceived;
+        public event Action<BackupReply> BackupReplyReceived;
+        public event Action<BackupCancel> BackupCancelReceived;
+        /// <summary>Client : trafic reçu (zone active, centre, rayon, voitures du paquet).</summary>
+        public event Action<bool, UnityEngine.Vector3, float, List<TrafficCar>> TrafficReceived;
+        private readonly List<TrafficCar> _trafficBuffer = new List<TrafficCar>();
         /// <summary>Hôte : un client vient d'être accepté (pour lui envoyer l'état du monde).</summary>
         public event Action<byte> ClientAccepted;
 
@@ -164,6 +170,49 @@ namespace PrecinctMP
             }
         }
 
+        // ---------- Appels radio entre joueurs ----------
+        // Client : envoie à l'hôte. Hôte : envoie à tous. L'hôte relaie aux autres
+        // ce qu'il reçoit d'un client, en imposant l'id réel de l'expéditeur.
+
+        public void SendBackupCall(BackupCall c) { c.Sender = LocalId; c.Write(PrepareWriter()); SendRadio(); }
+        public void SendBackupReply(BackupReply r) { r.Responder = LocalId; r.Write(PrepareWriter()); SendRadio(); }
+        public void SendBackupCancel(BackupCancel c) { c.Sender = LocalId; c.Write(PrepareWriter()); SendRadio(); }
+
+        private NetDataWriter PrepareWriter() { _w.Reset(); return _w; }
+
+        private void SendRadio()
+        {
+            if (!IsConnected || LocalId == 255) return;
+            if (IsHost) _net.SendToAll(_w, DeliveryMethod.ReliableOrdered);
+            else _server?.Send(_w, DeliveryMethod.ReliableOrdered);
+        }
+
+        private void RelayFrom(NetPeer from)
+        {
+            if (IsHost) _net.SendToAll(_w, DeliveryMethod.ReliableOrdered, from);
+        }
+
+        /// <summary>Hôte : envoie à UN client le trafic de sa zone (découpé en paquets).</summary>
+        public void SendTrafficTo(byte clientId, bool zoneActive, UnityEngine.Vector3 center, float radius, List<TrafficCar> cars)
+        {
+            if (!IsHost || _net == null) return;
+            NetPeer target = null;
+            foreach (var kv in _peerToId) if (kv.Value == clientId) { target = kv.Key; break; }
+            if (target == null) return;
+
+            int next = 0, guard = 0;
+            do
+            {
+                _w.Reset();
+                next = TrafficProtocol.Write(_w, zoneActive, center, radius, cars, next);
+                target.Send(_w, DeliveryMethod.Unreliable);
+            }
+            while (next < System.Math.Min(cars.Count, TrafficProtocol.MaxCars) && ++guard < TrafficProtocol.MaxCars);
+        }
+
+        /// <summary>Hôte : ids des clients connectés.</summary>
+        public IEnumerable<byte> ClientIds => _peerToId.Values;
+
         public void SendChat(string text)
         {
             if (!IsConnected || LocalId == 255) return;
@@ -269,6 +318,34 @@ namespace PrecinctMP
                     case MsgType.ActionResult when !IsHost:
                         ActionResultReceived?.Invoke(ActionResult.Read(r));
                         break;
+                    case MsgType.BackupCall:
+                    {
+                        var c = BackupCall.Read(r);
+                        if (IsHost) { if (!_peerToId.TryGetValue(peer, out c.Sender)) return; c.Write(PrepareWriter()); RelayFrom(peer); }
+                        if (c.Sender != LocalId) BackupCallReceived?.Invoke(c);
+                        break;
+                    }
+                    case MsgType.BackupReply:
+                    {
+                        var rep = BackupReply.Read(r);
+                        if (IsHost) { if (!_peerToId.TryGetValue(peer, out rep.Responder)) return; rep.Write(PrepareWriter()); RelayFrom(peer); }
+                        if (rep.Responder != LocalId) BackupReplyReceived?.Invoke(rep);
+                        break;
+                    }
+                    case MsgType.BackupCancel:
+                    {
+                        var cc = BackupCancel.Read(r);
+                        if (IsHost) { if (!_peerToId.TryGetValue(peer, out cc.Sender)) return; cc.Write(PrepareWriter()); RelayFrom(peer); }
+                        if (cc.Sender != LocalId) BackupCancelReceived?.Invoke(cc);
+                        break;
+                    }
+                    case MsgType.Traffic when !IsHost:
+                    {
+                        _trafficBuffer.Clear();
+                        TrafficProtocol.Read(r, out bool zone, out var center, out float radius, _trafficBuffer);
+                        TrafficReceived?.Invoke(zone, center, radius, _trafficBuffer);
+                        break;
+                    }
                     case MsgType.Chat:
                     {
                         byte id = r.GetByte(); string text = r.GetString();

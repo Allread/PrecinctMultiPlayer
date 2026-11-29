@@ -132,6 +132,23 @@ namespace PrecinctMP
     public class KeyBindings
     {
         public string Surrender = "Y", Tackle = "U", Restrain = "I", Search = "O";
+        public string Radio = "B", Accept = "N", Refuse = "K";
+
+        public static readonly string[] Labels =
+            { "Ordre de se rendre", "Plaquer", "Menotter", "Fouiller", "Radio (appel aux joueurs)", "Accepter un appel", "Refuser un appel" };
+        public static readonly string[] Defaults = { "Y", "U", "I", "O", "B", "N", "K" };
+
+        public string[] ToArray() => new[] { Surrender, Tackle, Restrain, Search, Radio, Accept, Refuse };
+
+        public void FromArray(string[] k)
+        {
+            Surrender = k[0]; Tackle = k[1]; Restrain = k[2]; Search = k[3];
+            Radio = k[4]; Accept = k[5]; Refuse = k[6];
+        }
+
+        public int RadioVk => Vk(Radio);
+        public int AcceptVk => Vk(Accept);
+        public int RefuseVk => Vk(Refuse);
         public int SurrenderVk => Vk(Surrender);
         public int TackleVk => Vk(Tackle);
         public int RestrainVk => Vk(Restrain);
