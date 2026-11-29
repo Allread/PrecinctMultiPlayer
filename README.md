@@ -2,7 +2,7 @@
 
 Mod multijoueur expérimental et non officiel pour *The Precinct*.
 
-> Le projet est en développement. Les DLL de la v0.4.1 sont disponibles dans le dossier `mod_dll`, mais cette version reste expérimentale.
+> Le projet est en développement. Les DLL de la v0.6.0 sont disponibles dans le dossier `mod_dll`, mais cette version reste expérimentale.
 
 ## Présentation
 
@@ -12,7 +12,7 @@ Le mod ne synchronise pas une partie complète. Chaque joueur conserve sa propre
 
 ## État actuel
 
-Version disponible : **v0.4.1**
+Version disponible : **v0.6.0**
 
 - Communication réseau UDP avec hôte et clients.
 - Modèles réels du jeu pour les véhicules distants, avec leur type et leur livrée.
@@ -32,6 +32,8 @@ Version disponible : **v0.4.1**
 - Envoi de demandes d'action du client vers l'hôte pour les suspects partagés.
 - Vérification des actions par l'hôte avant leur exécution sur les vrais personnages du jeu.
 - Fenêtre F6 pour personnaliser les touches des actions sur les suspects.
+- Appels radio entre joueurs : renfort, poursuite, coups de feu et officier à terre.
+- Trafic partagé autour des joueurs proches, avec les modèles et les livrées des véhicules de l'hôte.
 
 Les suspects affichés côté client sont des copies visuelles sans collision. Les actions sont toutefois exécutées par l'hôte sur ses vrais personnages, puis le résultat est renvoyé au client.
 
@@ -88,9 +90,9 @@ Ou modifier la valeur correspondante dans `PrecinctMP.csproj`.
 
 ## Compiler
 
-La v0.4.1 modifie le format réseau et ajoute une nouvelle référence dans `PrecinctMP.csproj`. L'hôte et tous les clients doivent utiliser exactement la même version.
+La v0.6.0 modifie le format réseau et ajoute de nouvelles références dans `PrecinctMP.csproj`. L'hôte et tous les clients doivent utiliser exactement la même version.
 
-1. Remplace l'ensemble du projet par les fichiers de la v0.4.1, y compris `PrecinctMP.csproj`.
+1. Remplace l'ensemble du projet par les fichiers de la v0.6.0, y compris `PrecinctMP.csproj`.
 2. Supprime les dossiers `bin` et `obj` afin d'éviter de conserver une ancienne configuration ou des anciennes références.
 3. Lance le jeu une fois avec MelonLoader.
 4. Vérifie que `MelonLoader\Il2CppAssemblies\` contient des DLL.
@@ -116,14 +118,14 @@ Lance le jeu et charge une partie. Les raccourcis sont les suivants :
 |---|---|
 | F8 | Ouvre « DÉBUTER UNE SESSION MULTIJOUEUR ». Permet de choisir le port et de démarrer ou arrêter la session. |
 | F9 | Ouvre « REJOINDRE UNE SESSION ». Permet de saisir l'adresse IP et le port. |
-| F6 | Ouvre « TOUCHES DU MOD » pour personnaliser les touches des actions sur les suspects. |
+| F6 | Ouvre « TOUCHES DU MOD » pour personnaliser les touches des actions et de la radio. |
 | Entrée | Valide la fenêtre active. |
 | Échap | Ferme la fenêtre active. |
 | F10 | Quitte la session multijoueur. |
 | F7 | Génère le dump de diagnostic. |
 | F11 | Affiche ou masque le HUD. |
 
-Les valeurs saisies dans F9 et les touches personnalisées dans F6 sont mémorisées automatiquement dans `UserData\MelonPreferences.cfg`. Les commandes du jeu sont bloquées tant qu'une fenêtre F6, F8 ou F9 est ouverte.
+Les valeurs saisies dans F9 et les touches personnalisées dans F6 sont mémorisées automatiquement dans `UserData\MelonPreferences.cfg`. Les commandes du jeu sont bloquées tant qu'une fenêtre F6, F8, F9 ou Radio est ouverte.
 
 ## Connexion réseau
 
@@ -141,6 +143,32 @@ Pour une connexion directe, l'hôte doit rediriger le port UDP choisi — `7777`
 4. Utilise l'adresse **Internet (box)** affichée dans F8.
 
 L'adresse publique est récupérée en arrière-plan via `api.ipify.org` et des services de secours. Elle peut rester indisponible si le service web ou le réseau ne répond pas.
+
+## Appels radio entre joueurs
+
+La radio permet de demander l'aide des autres joueurs pendant une session :
+
+- renfort demandé ;
+- en poursuite ;
+- coups de feu ;
+- officier à terre.
+
+La touche **B** ouvre la fenêtre radio par défaut. Les touches `1` à `4` déclenchent directement un type d'appel depuis cette fenêtre et la touche `5` met fin à l'appel en cours. Les autres joueurs voient un bandeau avec la distance et peuvent accepter ou refuser l'appel. Un joueur qui accepte est suivi jusqu'à son arrivée à proximité de l'appelant.
+
+Un appel expire automatiquement après trois minutes. L'appelant peut aussi le terminer manuellement. Les touches de radio, d'acceptation et de refus sont personnalisables avec F6 ; leurs valeurs par défaut sont `B`, `N` et `K`.
+
+## Trafic partagé
+
+Lorsqu'un client se trouve à proximité de l'hôte, le mod crée une zone commune :
+
+- l'hôte envoie les véhicules de trafic autour du client environ 10 fois par seconde ;
+- les véhicules importants — arrêtés, accidentés, en fuite ou en panique — sont prioritaires ;
+- le client affiche les véhicules avec le même modèle et la même livrée que chez l'hôte ;
+- le trafic local du client est suspendu dans la zone commune afin d'éviter les doublons ;
+- le trafic local revient lorsque le client s'éloigne de l'hôte ou que la zone n'est plus active ;
+- les véhicules du joueur, de la police, des missions et les voitures des suspects ne sont pas remplacés par le trafic partagé.
+
+Les véhicules partagés ont une forme solide et peuvent être percutés. Hors de la zone commune, chaque joueur conserve le trafic généré par sa propre partie.
 
 ## Incidents partagés
 
@@ -304,8 +332,14 @@ src/
   ClientActions.cs Actions demandées par le client et invite à l'écran
   HostActions.cs   Validation et exécution des actions chez l'hôte
 	KeysDialog.cs    Fenêtre F6 de personnalisation des touches
+	BackupProtocol.cs Format des appels et réponses radio
+  BackupRadio.cs   Gestion des appels de renfort entre joueurs
+  RadioDialog.cs   Fenêtre de sélection d'un appel radio
   HostCrimes.cs    Lecture et envoi des incidents de l'hôte
   CrimeSuppression.cs Désactivation des crimes et appels locaux du client
+	TrafficProtocol.cs Format des véhicules de trafic partagés
+  HostTraffic.cs   Détection et envoi du trafic de l'hôte
+  ClientTraffic.cs Affichage et suspension du trafic local dans la zone commune
   SharedWorldView.cs Affichage des incidents et suspects partagés
   SharedWorldProtocol.cs Format des données du monde partagé
   WorldSync.cs     Synchronisation de l'heure et de la météo de l'hôte
@@ -327,6 +361,7 @@ mod_dll/
 | 0.3.0 | Incidents et suspects de l'hôte visibles par le client | ✅ Écrit, à compiler et tester |
 | 0.4.0 | Actions sur les suspects : se rendre, plaquer, menotter, fouiller et tirer | ✅ Écrit |
 | 0.4.1 | Personnalisation des touches des actions avec F6 | ✅ Écrit, à compiler et tester |
+| 0.6.0 | Appels radio et trafic partagé autour des joueurs | ✅ Écrit, à compiler et tester |
 | 3.1 | Synchronisation avancée des gyrophares, sirènes et collisions | ⏳ Prévu |
 | 4.0 | Progression complète des incidents et du monde partagé | ⏳ Prévu |
 | Plus tard | Trafic, PNJ, heure et météo synchronisés | ⏳ Prévu |
@@ -343,6 +378,8 @@ mod_dll/
 - La synchronisation de l'heure et de la météo utilise le format réseau de la version installée : l'hôte et les clients doivent utiliser la même version.
 - Le sens du paramètre de transition de `StartWeatherChange` reste à confirmer en test réel.
 - Les suspects partagés sont visuels côté client et ne possèdent pas de collision locale ; les actions sont exécutées à distance par l'hôte.
+- Le trafic partagé est limité à une zone autour de l'hôte et du client ; chacun retrouve son trafic local hors de cette zone.
+- Les appels radio sont des demandes réseau et ne créent pas encore de renforts contrôlés par l'intelligence artificielle du jeu.
 - Les noms des crimes sont affichés en anglais jusqu'à l'ajout d'une table de traduction basée sur les noms réellement utilisés par le jeu.
 - Au lancement, le log doit indiquer `Blocage des crimes client : 7/7 patchs posés`. Un nombre inférieur à 7 indique qu'il faut fournir `MelonLoader\Latest.log`.
 - Les raccourcis sont lus via l'API Windows et fonctionnent lorsque le jeu est au premier plan.
