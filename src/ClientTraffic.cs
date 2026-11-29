@@ -96,7 +96,7 @@ namespace PrecinctMP
             {
                 if (car.Go == null || now - car.LastTime > CarTimeout) { (gone ??= new List<ushort>()).Add(car.Id); continue; }
                 var s = car.Last;
-                if (car.PaintApplied != s.Paint && car.PaintTries < 5)
+                if (!string.IsNullOrEmpty(s.Paint) && car.PaintApplied != s.Paint && car.PaintTries < 5)
                 {
                     car.PaintTries++;
                     if (VehicleVisual.ApplyPaint(car.Go, s.Paint)) { car.PaintApplied = s.Paint; car.PaintTries = 0; }

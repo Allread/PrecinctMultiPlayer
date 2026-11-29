@@ -112,10 +112,14 @@ namespace PrecinctMP
             }
         }
 
-        /// <summary>Plus le nom ressemble à « entrer/sortir du véhicule », plus le score est haut.</summary>
+        /// <summary>Action du jeu pour monter / descendre (passager) : « Interact » en priorité.</summary>
         private static int Score(string name)
         {
             string n = name.ToLowerInvariant().Replace(" ", "").Replace("_", "");
+            // Dans The Precinct, on monte dans une voiture avec « Interact » (à pied) ;
+            // « ExitVehicle » n'existe que dans les commandes de conduite (inactif à pied).
+            if (n == "interact") return 200;
+            if (n == "exitvehicle") return 30;
             bool vehicle = n.Contains("vehicle") || n.Contains("car");
             bool enter = n.Contains("enter") || n.Contains("exit") || n.Contains("getin") || n.Contains("getout") || n.Contains("entry");
             if (vehicle && enter) return 100;

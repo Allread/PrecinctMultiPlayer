@@ -132,7 +132,7 @@ namespace PrecinctMP
                     Net.PutVec(w, s.VehVel);
                     w.Put((short)s.VehicleType);
                     w.Put(s.VehPrefab ?? "", 48);
-                    w.Put(s.VehPaint ?? "", 32);
+                    w.Put(s.VehPaint ?? "", 200);
                 }
                 else
                 {
@@ -165,7 +165,7 @@ namespace PrecinctMP
                     s.VehVel = Net.GetVec(r);
                     s.VehicleType = r.GetShort();
                     s.VehPrefab = r.GetString(48);
-                    s.VehPaint = r.GetString(32);
+                    s.VehPaint = r.GetString(200);
                 }
                 else
                 {

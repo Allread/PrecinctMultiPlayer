@@ -28,6 +28,7 @@ namespace PrecinctMP
         public const float ShareRadius = 150f;    // voitures envoyées autour du client
         public const float ImportantRadius = 250f;
         private const float SendInterval = 0.1f, DiscoverInterval = 1f;
+        private float _nextPaintRound;
 
         private class ClientZone
         {
@@ -72,6 +73,9 @@ namespace PrecinctMP
                 EnsureVehicleMask();
 
                 LastSentCount = 0;
+                // Peintures envoyées toutes les 1,5 s seulement (les textes sont longs)
+                bool paintRound = now >= _nextPaintRound;
+                if (paintRound) _nextPaintRound = now + 1.5f;
                 foreach (byte id in new List<byte>(session.ClientIds))
                 {
                     if (!_zones.TryGetValue(id, out var z)) { z = new ClientZone(); _zones[id] = z; }
@@ -83,6 +87,8 @@ namespace PrecinctMP
                     {
                         if (now >= z.NextDiscover) { z.NextDiscover = now + DiscoverInterval; Discover(z, cp.Value); }
                         Collect(z, cp.Value, hostVehicle);
+                        if (!paintRound)
+                            for (int i = 0; i < z.Buffer.Count; i++) { var c = z.Buffer[i]; c.Paint = ""; z.Buffer[i] = c; }
                     }
 
                     // On envoie aussi quand la zone se ferme, pour que le client relance son trafic

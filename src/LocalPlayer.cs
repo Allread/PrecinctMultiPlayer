@@ -67,13 +67,14 @@ namespace PrecinctMP
                 if (Appearance.TryReadLocal(out var look)) CurrentLook = look;
             }
             // Changement de tenue : l'ancien modèle (et son Animator) est masqué, on recherche
+            // (au chargement, le personnage peut être inactif : on ne cherche qu'une fois par seconde)
             if (_animSync != null && _animSync.Animator != null && _animSync.Animator.gameObject.activeInHierarchy) return;
-            if (_animSync != null && _animSync.Animator != null) _nextAnimSearch = 0f;
             if (Time.unscaledTime < _nextAnimSearch) return;
-            _nextAnimSearch = Time.unscaledTime + 2f;
+            _nextAnimSearch = Time.unscaledTime + 1f;
             try
             {
                 var a = AnimatorSync.FindBodyAnimator(Player.gameObject);
+                if (_animSync != null && a == _animSync.Animator) return; // toujours le même : rien à refaire
                 _animSync = a != null ? new AnimatorSync(a) : null;
                 if (_animSync != null)
                     MelonLoader.MelonLogger.Msg($"[MP] Animator du joueur : {a.name} ({_animSync.ParamCount} paramètres, {a.layerCount} calques)");

@@ -62,6 +62,7 @@ namespace PrecinctMP
         // ---------- Diagnostic + filet de sécurité ----------
 #if IL2CPP
         private static Il2Cpp.UIManager _ui;
+        private static float _lastPauseLog = -100f;
 #endif
         private static bool _lastFocused = true;
         private static float _nextCheck;
@@ -92,7 +93,11 @@ namespace PrecinctMP
                 if (_ui != null && _ui.IsPausedBecauseApplicationFocusLost())
                 {
                     _ui.ShowPauseScreen(false);
-                    MelonLogger.Msg("[MP] Pause due à la perte de focus refermée (session en cours).");
+                    if (Time.unscaledTime - _lastPauseLog > 10f)
+                    {
+                        _lastPauseLog = Time.unscaledTime;
+                        MelonLogger.Msg("[MP] Pause due à la perte de focus refermée (session en cours).");
+                    }
                 }
                 if (!Application.runInBackground) Application.runInBackground = true; // le jeu l'a peut-être remis
             }

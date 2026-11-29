@@ -52,7 +52,7 @@ namespace PrecinctMP
                 Net.PutQuat(w, c.Rot);
                 Net.PutVec(w, c.Vel);
                 w.Put(c.Prefab ?? "", 48);
-                w.Put(c.Paint ?? "", 32);
+                w.Put(c.Paint ?? "", 200);
                 if (w.Length > MaxPacketBytes && written > 0) { w.SetPosition(before); break; }
                 written++;
             }
@@ -79,7 +79,7 @@ namespace PrecinctMP
                     Rot = Net.GetQuat(r),
                     Vel = Net.GetVec(r),
                     Prefab = r.GetString(48),
-                    Paint = r.GetString(32),
+                    Paint = r.GetString(200),
                 });
             }
         }

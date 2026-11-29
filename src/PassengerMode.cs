@@ -66,15 +66,17 @@ namespace PrecinctMP
         /// </summary>
         private static bool KeyPressed(KeyBindings keys)
         {
+            // Les deux marchent : la touche du jeu (si elle a été trouvée) ET celle du mod (G par défaut).
+            // L'action « monter » du jeu peut ne pas être celle détectée : la touche du mod reste un filet.
             bool game = GameKeys.EnterVehiclePressed();
-            bool fallback = Hotkeys.Pressed(keys.PassengerVk);
-            return GameKeys.Available ? game : fallback;
+            bool mod = Hotkeys.Pressed(keys.PassengerVk);
+            return game || mod;
         }
 
         private static string KeyLabel(KeyBindings keys)
         {
-            if (!GameKeys.Available) return keys.Passenger;
-            return GameKeys.EnterVehicleKey.Length > 0 ? GameKeys.EnterVehicleKey : "touche Monter du jeu";
+            if (!GameKeys.Available || GameKeys.EnterVehicleKey.Length == 0 || GameKeys.EnterVehicleKey == keys.Passenger) return keys.Passenger;
+            return GameKeys.EnterVehicleKey + " / " + keys.Passenger;
         }
 
         /// <summary>Après la logique du jeu : on recolle le personnage au siège passager.</summary>

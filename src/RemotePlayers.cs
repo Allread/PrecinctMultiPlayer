@@ -184,7 +184,9 @@ namespace PrecinctMP
                     // Position/rotation actuelles de la "racine joueur" reconstituée
                     GetBody(r, out var pos, out var rot);
                     if ((pos - s.Pos).sqrMagnitude > 15f * 15f) { pos = s.Pos; rot = s.Rot; } // téléportation
-                    PlaceBody(r, Vector3.Lerp(pos, s.Pos, k), Quaternion.Slerp(rot, s.Rot, k));
+                    Vector3 next = Vector3.Lerp(pos, s.Pos, k);
+                    next.y = GroundedY(r, next);
+                    PlaceBody(r, next, Quaternion.Slerp(rot, s.Rot, k));
                     // L'Animator peut n'exposer ses paramètres qu'après sa 1re image : on relit si besoin
                     if (r.ModelAnim != null && r.ModelAnim.ParamCount == 0 && !r.ModelAnim.Failed && s.AnimParamCount > 0)
                         r.ModelAnim = new AnimatorSync(r.ModelAnim.Animator);
@@ -232,6 +234,32 @@ namespace PrecinctMP
             PlaceBody(r, rootPos, capT.rotation);
             r.Model.SetActive(!r.Last.InVehicle);
             r.Capsule.SetActive(false);
+        }
+
+        /// <summary>
+        /// Évite le joueur « dans le sol » : si le sol est plus haut que la position reçue
+        /// (sol pas encore chargé chez l'autre, marche, trottoir), on remonte les pieds dessus.
+        /// On ne descend jamais le joueur (il peut être sur un toit, une voiture...).
+        /// </summary>
+        private static float GroundedY(Remote r, Vector3 p)
+        {
+            try
+            {
+                var hits = Physics.RaycastAll(p + Vector3.up * 1.2f, Vector3.down, 1.6f, ~0, QueryTriggerInteraction.Ignore);
+                float best = float.NegativeInfinity;
+                foreach (var h in hits)
+                {
+                    var t = h.collider != null ? h.collider.transform : null;
+                    if (t == null || h.collider.attachedRigidbody != null) continue; // décor fixe seulement (pas voitures, caisses...)
+                    if (r.Capsule != null && t.IsChildOf(r.Capsule.transform)) continue;
+                    if (r.Model != null && t.IsChildOf(r.Model.transform)) continue;
+                    if (r.Car != null && t.IsChildOf(r.Car.transform)) continue;
+                    if (h.point.y > best) best = h.point.y;
+                }
+                if (best > p.y + 0.12f && best < p.y + 0.7f) return best;
+            }
+            catch { }
+            return p.y;
         }
 
         /// <summary>Place le corps à partir de la position/rotation de la racine du joueur distant.</summary>

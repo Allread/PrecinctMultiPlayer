@@ -67,7 +67,7 @@ namespace PrecinctMP
                 w.Put((byte)Livery);
                 w.Put(Siren);
                 w.Put(VehPrefab ?? "", 48);
-                w.Put(VehPaint ?? "", 32);
+                w.Put(VehPaint ?? "", 200);
             }
             if (hasAnim)
             {
@@ -104,7 +104,7 @@ namespace PrecinctMP
                 s.Livery = r.GetByte();
                 s.Siren = r.GetByte();
                 s.VehPrefab = r.GetString(48);
-                s.VehPaint = r.GetString(32);
+                s.VehPaint = r.GetString(200);
             }
             if ((flags & 2) != 0)
             {
@@ -124,7 +124,7 @@ namespace PrecinctMP
 
     public static class Net
     {
-        public const int ProtocolVersion = 15;
+        public const int ProtocolVersion = 16;
         public const string ConnectionKey = "PrecinctMP";
 
         public static void PutVec(NetDataWriter w, Vector3 v) { w.Put(v.x); w.Put(v.y); w.Put(v.z); }
