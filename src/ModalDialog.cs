@@ -17,6 +17,10 @@ namespace PrecinctMP
         protected abstract float Width { get; }
         protected abstract float Height { get; }
         protected abstract string Title { get; }
+        /// <summary>Coin haut-gauche de la fenêtre (centrée par défaut).</summary>
+        protected virtual Vector2 Position => new Vector2((Screen.width - Width) / 2f, (Screen.height - Height) / 2f);
+        /// <summary>Assombrit le reste de l'écran.</summary>
+        protected virtual bool DimBackground => true;
 
         protected void Show()
         {
@@ -49,11 +53,12 @@ namespace PrecinctMP
             if (e != null && e.type == EventType.KeyDown)
             {
                 if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) { e.Use(); OnSubmit(); return; }
-                if (e.keyCode == KeyCode.Escape) { e.Use(); Close(); return; }
+                if (e.keyCode == KeyCode.Escape) { e.Use(); OnCancel(); Close(); return; }
             }
 
-            float x = (Screen.width - Width) / 2f, y = (Screen.height - Height) / 2f;
-            GUI.Box(new Rect(0, 0, Screen.width, Screen.height), "");
+            var pos = Position;
+            float x = pos.x, y = pos.y;
+            if (DimBackground) GUI.Box(new Rect(0, 0, Screen.width, Screen.height), "");
             GUI.Box(new Rect(x, y, Width, Height), Title);
             DrawContent(x, y);
         }
@@ -75,6 +80,9 @@ namespace PrecinctMP
 
         /// <summary>Touche reçue avant Entrée/Échap ; renvoyer vrai pour la consommer.</summary>
         protected virtual bool HandleKey(Event e) => false;
+
+        /// <summary>Échap : à surcharger pour annuler un aperçu.</summary>
+        protected virtual void OnCancel() { }
 
         protected abstract void DrawContent(float x, float y);
         protected abstract void OnSubmit();

@@ -44,6 +44,7 @@ namespace PrecinctMP
         public float[] Anim;     // à pied : paramètres Animator + poids des calques (voir AnimatorSync)
         public byte AnimParamCount;
         public AnimatorSync.LayerState[] AnimStates; // état joué par calque (actions ponctuelles)
+        public Look Look;        // tenue, couvre-chef, lunettes (garde-robe)
 
         public void Write(NetDataWriter w)
         {
@@ -55,6 +56,7 @@ namespace PrecinctMP
             bool hasAnim = !InVehicle && !Passenger && Anim != null && Anim.Length > 0;
             byte flags = (byte)((InVehicle ? 1 : 0) | (hasAnim ? 2 : 0) | (Passenger ? 4 : 0));
             w.Put(flags);
+            w.Put(Look.Clothes); w.Put(Look.Hat); w.Put(Look.Glasses);
             if (Passenger) w.Put(DriverId);
             if (InVehicle)
             {
@@ -91,6 +93,7 @@ namespace PrecinctMP
             byte flags = r.GetByte();
             s.InVehicle = (flags & 1) != 0;
             s.Passenger = (flags & 4) != 0;
+            s.Look = new Look { Clothes = r.GetByte(), Hat = r.GetByte(), Glasses = r.GetByte() };
             if (s.Passenger) s.DriverId = r.GetByte();
             if (s.InVehicle)
             {
@@ -121,7 +124,7 @@ namespace PrecinctMP
 
     public static class Net
     {
-        public const int ProtocolVersion = 12;
+        public const int ProtocolVersion = 14;
         public const string ConnectionKey = "PrecinctMP";
 
         public static void PutVec(NetDataWriter w, Vector3 v) { w.Put(v.x); w.Put(v.y); w.Put(v.z); }

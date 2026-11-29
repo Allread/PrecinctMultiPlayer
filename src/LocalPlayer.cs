@@ -20,6 +20,11 @@ namespace PrecinctMP
         private float _nextAnimSearch;
         private bool _animWarned;
 
+        /// <summary>Tenue actuelle du joueur local (relue chaque seconde).</summary>
+        public Look CurrentLook { get; private set; }
+        private float _nextLookRead;
+        public void RefreshLookNow() => _nextLookRead = 0f;
+
 #if IL2CPP
         private Il2Cpp.VehicleController _vc;
 #endif
@@ -56,7 +61,14 @@ namespace PrecinctMP
         private void UpdateAnimator()
         {
             if (Player == null) { _animSync = null; return; }
-            if (_animSync != null && _animSync.Animator != null) return;
+            if (Time.unscaledTime >= _nextLookRead)
+            {
+                _nextLookRead = Time.unscaledTime + 1f;
+                if (Appearance.TryReadLocal(out var look)) CurrentLook = look;
+            }
+            // Changement de tenue : l'ancien modèle (et son Animator) est masqué, on recherche
+            if (_animSync != null && _animSync.Animator != null && _animSync.Animator.gameObject.activeInHierarchy) return;
+            if (_animSync != null && _animSync.Animator != null) _nextAnimSearch = 0f;
             if (Time.unscaledTime < _nextAnimSearch) return;
             _nextAnimSearch = Time.unscaledTime + 2f;
             try
@@ -84,6 +96,7 @@ namespace PrecinctMP
             s.Seq = ++_seq;
             s.Pos = Player.position;
             s.Rot = Player.rotation;
+            s.Look = CurrentLook;
             bool onFoot = Vehicle == null;
 #if IL2CPP
             onFoot &= _vc == null;

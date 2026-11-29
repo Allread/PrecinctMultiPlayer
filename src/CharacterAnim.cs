@@ -37,6 +37,8 @@ namespace PrecinctMP
         private readonly AnimatorControllerParameterType[] _types;
 
         public Animator Animator => _anim;
+        private int _forwardIndex = -1;
+        private static bool _valuesLogged;
         public int ParamCount => _hashes.Length;
         /// <summary>Lecture des paramètres impossible : ne pas réessayer.</summary>
         public bool Failed { get; private set; }
@@ -65,10 +67,17 @@ namespace PrecinctMP
                 hashes.Clear();
                 types.Clear();
                 Failed = true;
+                // Repli : paramètres de déplacement connus du jeu (marche, course, pas de côté)
+                foreach (var (hash, name) in KnownLocomotion())
+                {
+                    hashes.Add(hash);
+                    types.Add(AnimatorControllerParameterType.Float);
+                    if (name == "FreeForwardInput") _forwardIndex = hashes.Count - 1;
+                }
                 if (!_paramWarned)
                 {
                     _paramWarned = true;
-                    MelonLoader.MelonLogger.Warning("[MP] Paramètres d'animation illisibles, synchro par états uniquement : " + e.Message);
+                    MelonLoader.MelonLogger.Msg($"[MP] Liste des paramètres d'animation illisible ({e.Message}) : synchro des états + {hashes.Count} paramètre(s) de déplacement connus.");
                 }
             }
             _hashes = hashes.ToArray();
@@ -91,6 +100,14 @@ namespace PrecinctMP
             }
             for (int l = 0; l < layers; l++) v[_hashes.Length + l] = _anim.GetLayerWeight(l + 1);
             paramCount = (byte)_hashes.Length;
+            // Une fois, en mouvement : valeurs lues (pour vérifier dans le log)
+            if (!_valuesLogged && _forwardIndex >= 0 && Mathf.Abs(v[_forwardIndex]) > 0.05f)
+            {
+                _valuesLogged = true;
+                var txt = new System.Text.StringBuilder();
+                for (int i = 0; i < _hashes.Length; i++) txt.Append(v[i].ToString("0.00")).Append(' ');
+                MelonLoader.MelonLogger.Msg("[MP] Paramètres de déplacement lus : " + txt);
+            }
             return v;
         }
 
@@ -113,6 +130,40 @@ namespace PrecinctMP
             }
             int layers = Mathf.Min(v.Length - paramCount, _anim.layerCount - 1);
             for (int l = 0; l < layers; l++) _anim.SetLayerWeight(l + 1, v[paramCount + l]);
+        }
+
+        /// <summary>
+        /// Si l'autre joueur n'envoie aucune valeur de déplacement (lecture impossible chez lui)
+        /// mais qu'il bouge : on déduit la marche / la course de sa vitesse.
+        /// </summary>
+        public void DriveFromSpeed(float[] v, int paramCount, float speed, float dt)
+        {
+            if (_forwardIndex < 0) return;
+            if (v != null)
+                for (int i = 0; i < Mathf.Min(paramCount, _hashes.Length); i++)
+                    if (Mathf.Abs(v[i]) > 0.01f) return; // valeurs reçues : rien à deviner
+            float target = speed < 0.3f ? 0f : Mathf.Clamp01(speed / 5.5f);
+            int h = _hashes[_forwardIndex];
+            float k = 1f - Mathf.Exp(-8f * dt);
+            _anim.SetFloat(h, Mathf.Lerp(_anim.GetFloat(h), target, k));
+        }
+
+        /// <summary>Hashes des paramètres de déplacement, lus dans les constantes du jeu.</summary>
+        private static List<(int hash, string name)> KnownLocomotion()
+        {
+            var list = new List<(int, string)>();
+#if IL2CPP
+            void Add(System.Func<int> get, string name)
+            {
+                try { int h = get(); if (h != 0) list.Add((h, name)); } catch { }
+            }
+            Add(() => Il2CppFallenTreeGames.CharacterController.CharacterAnimatorConstants.k_animHash_FreeForwardInput, "FreeForwardInput");
+            Add(() => Il2CppFallenTreeGames.CharacterController.CharacterAnimatorConstants.k_animHash_FreeChangeInDirection, "FreeChangeInDirection");
+            Add(() => Il2CppFallenTreeGames.CharacterController.CharacterAnimatorConstants.k_animHash_StrafeForwardInput, "StrafeForwardInput");
+            Add(() => Il2CppFallenTreeGames.CharacterController.CharacterAnimatorConstants.k_animHash_StrafeSidewaysInput, "StrafeSidewaysInput");
+            Add(() => Il2CppFallenTreeGames.CharacterController.CharacterAnimatorConstants.k_animHash_CoverSidewaysInput, "CoverSidewaysInput");
+#endif
+            return list;
         }
 
         /// <summary>États joués sur chaque calque (si transition en cours : l'état d'arrivée).</summary>
@@ -173,7 +224,8 @@ namespace PrecinctMP
             foreach (var a in player.GetComponentsInChildren<Animator>(true))
             {
                 if (a == null || a.runtimeAnimatorController == null) continue;
-                int score = (a.isHuman ? 1000 : 0);
+                // Tenues = modèles séparés : on préfère celui qui est affiché
+                int score = (a.gameObject.activeInHierarchy ? 2000 : 0) + (a.isHuman ? 1000 : 0);
                 try { score += a.parameterCount; } catch { }
                 if (score > bestParams) { best = a; bestParams = score; }
             }

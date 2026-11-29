@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using MelonLoader;
 using UnityEngine;
 
-[assembly: MelonInfo(typeof(PrecinctMP.Mod), "PrecinctMP", "0.7.1", "Anthony")]
+[assembly: MelonInfo(typeof(PrecinctMP.Mod), "PrecinctMP", "0.8.3", "Anthony")]
 [assembly: MelonGame(null, null)] // nom exact du jeu/éditeur à renseigner une fois connu
 
 namespace PrecinctMP
@@ -17,16 +17,18 @@ namespace PrecinctMP
     /// v0.4.0 : étape 4 — le client agit sur les suspects (se rendre, plaquer, menotter, fouiller, tirer).
     /// v0.5.0 : appels radio entre joueurs (renfort, poursuite, coups de feu, officier à terre).
     /// v0.6.0 : trafic partagé (zone commune près de l'hôte + véhicules importants, collisions).
+    /// v0.7.0 : mode passager, voitures des joueurs visibles, peintures synchronisées.
+    /// v0.8.0 : garde-robe (tenue, couvre-chef, lunettes) visible par les autres joueurs.
     ///
     /// F8  = débuter une session   F9 = rejoindre   F10 = quitter
-    /// F6  = touches du mod   F7 = diagnostic   F11 = afficher/masquer le HUD
+    /// F5  = garde-robe   F6  = touches du mod   F7 = diagnostic   F11 = afficher/masquer le HUD
     /// </summary>
     public class Mod : MelonMod
     {
         private MelonPreferences_Entry<string> _name, _hostIp, _playerObject;
         private MelonPreferences_Entry<int> _port;
         private MelonPreferences_Entry<float> _minVehicleMass, _shotDamage;
-        private MelonPreferences_Entry<bool> _runInBackground;
+        private MelonPreferences_Entry<bool> _runInBackground, _wardrobeOnConnect;
         private MelonPreferences_Entry<string> _keySurrender, _keyTackle, _keyRestrain, _keySearch, _keyRadio, _keyAccept, _keyRefuse, _keyPassenger;
         private readonly PassengerMode _passenger = new PassengerMode();
         private readonly KeyBindings _keys = new KeyBindings();
@@ -48,8 +50,10 @@ namespace PrecinctMP
         private readonly HostDialog _hostDialog = new HostDialog();
         private readonly KeysDialog _keysDialog = new KeysDialog();
         private readonly RadioDialog _radioDialog = new RadioDialog();
+        private readonly WardrobeDialog _wardrobeDialog = new WardrobeDialog();
+        private bool _wardrobePending, _wasConnected;
         private BackupRadio _radio;
-        private bool AnyDialogOpen => _joinDialog.IsOpen || _hostDialog.IsOpen || _keysDialog.IsOpen || _radioDialog.IsOpen;
+        private bool AnyDialogOpen => _joinDialog.IsOpen || _hostDialog.IsOpen || _keysDialog.IsOpen || _radioDialog.IsOpen || _wardrobeDialog.IsOpen;
 
         private const float SendInterval = 1f / 20f;
         private float _nextSend;
@@ -58,7 +62,7 @@ namespace PrecinctMP
         public override void OnInitializeMelon()
         {
             var cat = MelonPreferences.CreateCategory("PrecinctMP");
-            _name = cat.CreateEntry("PlayerName", "Policier", "Pseudo affiché aux autres");
+            _name = cat.CreateEntry("PlayerName", "", "Pseudo affiché aux autres (vide = pseudo Steam). Modifiable dans F8 / F9");
             _hostIp = cat.CreateEntry("HostIp", "127.0.0.1", "IP de l'hôte (pour F9)");
             _port = cat.CreateEntry("Port", 7777, "Port UDP");
             _playerObject = cat.CreateEntry("PlayerObjectName", "", "Nom du GameObject joueur si la détection auto échoue (voir F7)");
@@ -74,6 +78,7 @@ namespace PrecinctMP
             _keyAccept = cat.CreateEntry("KeyAcceptCall", "N", "Accepter un appel radio");
             _keyRefuse = cat.CreateEntry("KeyRefuseCall", "K", "Refuser un appel radio");
             _keyPassenger = cat.CreateEntry("KeyPassenger", "G", "Passager : touche de secours, utilisée seulement si la touche Monter du jeu est introuvable");
+            _wardrobeOnConnect = cat.CreateEntry("WardrobeOnConnect", true, "Ouvrir la garde-robe à la connexion (sinon F5)");
             var keyEntries = new[] { _keySurrender, _keyTackle, _keyRestrain, _keySearch, _keyRadio, _keyAccept, _keyRefuse, _keyPassenger };
             _keys.FromArray(System.Array.ConvertAll(keyEntries, e => e.Value));
 
@@ -83,6 +88,12 @@ namespace PrecinctMP
                 _keys.FromArray(k);
                 MelonPreferences.Save();
                 Feed("Touches enregistrées.");
+            };
+
+            _wardrobeDialog.OnSaved = look =>
+            {
+                _local.RefreshLookNow();
+                Feed("Tenue : " + Appearance.ClothesName(look.Clothes));
             };
 
             // Radio entre joueurs
@@ -122,26 +133,28 @@ namespace PrecinctMP
             };
 #endif
 
-            _joinDialog.OnJoin = (ip, port) =>
+            _joinDialog.OnJoin = (ip, port, name) =>
             {
                 // Mémorise pour la prochaine fois
                 _hostIp.Value = ip;
                 _port.Value = port;
+                SaveName(name);
                 MelonPreferences.Save();
                 _remotes.Clear();
-                _session.Join(ip, port, _name.Value);
+                _session.Join(ip, port, name);
             };
 
-            _hostDialog.OnStart = port =>
+            _hostDialog.OnStart = (port, name) =>
             {
                 _port.Value = port;
+                SaveName(name);
                 MelonPreferences.Save();
                 _remotes.Clear();
-                _session.Host(port, _name.Value);
+                _session.Host(port, name);
             };
             _hostDialog.OnStop = () => { _session.Stop(); _remotes.Clear(); };
 
-            LoggerInstance.Msg("PrecinctMP chargé. F8 héberger, F9 rejoindre, F10 quitter, F7 diagnostic.");
+            LoggerInstance.Msg("PrecinctMP chargé. F8 héberger, F9 rejoindre, F10 quitter, F5 garde-robe, F7 diagnostic.");
         }
 
         public override void OnUpdate()
@@ -153,11 +166,13 @@ namespace PrecinctMP
             _hostDialog.Tick();
             _keysDialog.Tick();
             _radioDialog.Tick();
+            _wardrobeDialog.Tick();
 
             _session.Poll();
             LogPlayerDetection();
             _local.Update(_playerObject.Value, _minVehicleMass.Value);
             _remotes.SetTemplate(_local.Player, _local.BodyAnimator);
+            UpdateWardrobeOnConnect();
 
             if (_session.IsHost && _world.TryCaptureForSend(out var ws)) _session.SendWorld(ws);
             if (!_session.IsActive && _world.Status.Length > 0) _world.Reset(); // session terminée
@@ -213,6 +228,7 @@ namespace PrecinctMP
                 _hostDialog.Close();
                 _keysDialog.Close();
                 _radioDialog.Close();
+                _wardrobeDialog.Cancel();
                 LoggerInstance.Warning("HUD désactivé (IMGUI indisponible) : " + e.Message);
             }
         }
@@ -231,6 +247,7 @@ namespace PrecinctMP
             if (_hostDialog.IsOpen) { _hostDialog.Draw(); return; }
             if (_keysDialog.IsOpen) { _keysDialog.Draw(); return; }
             if (_radioDialog.IsOpen) { _radioDialog.Draw(); return; }
+            if (_wardrobeDialog.IsOpen) { _wardrobeDialog.Draw(); return; }
             _remotes.DrawLabels();
 
             string status = !_session.IsActive ? "hors ligne (F8 héberger / F9 rejoindre)"
@@ -243,7 +260,7 @@ namespace PrecinctMP
 
             string traffic = TrafficStatus();
             int extra = (_world.Status.Length > 0 ? 1 : 0) + (traffic.Length > 0 ? 1 : 0);
-            GUI.Box(new Rect(10, 10, 330, 70 + (_feed.Count + extra) * 18), "PrecinctMP 0.7.1");
+            GUI.Box(new Rect(10, 10, 330, 70 + (_feed.Count + extra) * 18), "PrecinctMP 0.8.3");
             GUI.Label(new Rect(20, 32, 310, 20), $"Réseau : {status}");
             GUI.Label(new Rect(20, 50, 310, 20), $"Local : {player} — {_remotes.Count} autre(s) joueur(s)");
             int line = 0;
@@ -283,6 +300,7 @@ namespace PrecinctMP
             _hostDialog.Close();
             _keysDialog.Close();
             _radioDialog.Close();
+            _wardrobeDialog.Cancel();
 #if IL2CPP
             CrimeSuppression.SetActive(false);
 #endif
@@ -293,20 +311,25 @@ namespace PrecinctMP
         {
             if (Hotkeys.Pressed(Hotkeys.F8))
             {
-                if (_guiBroken) { _remotes.Clear(); _session.Host(_port.Value, _name.Value); } // pas d'IMGUI : démarrage direct
+                if (_guiBroken) { _remotes.Clear(); _session.Host(_port.Value, PlayerName.Effective(_name.Value)); } // pas d'IMGUI : démarrage direct
                 else if (_hostDialog.IsOpen) _hostDialog.Close();
-                else { _joinDialog.Close(); _keysDialog.Close(); _radioDialog.Close(); _hostDialog.Open(_port.Value, _session.IsActive && _session.IsHost); }
+                else { _joinDialog.Close(); _keysDialog.Close(); _radioDialog.Close(); _wardrobeDialog.Cancel(); _hostDialog.Open(_port.Value, _session.IsActive && _session.IsHost, PlayerName.Effective(_name.Value)); }
             }
             if (Hotkeys.Pressed(Hotkeys.F9))
             {
-                if (_guiBroken) { _remotes.Clear(); _session.Join(_hostIp.Value, _port.Value, _name.Value); } // pas d'IMGUI : connexion directe
+                if (_guiBroken) { _remotes.Clear(); _session.Join(_hostIp.Value, _port.Value, PlayerName.Effective(_name.Value)); } // pas d'IMGUI : connexion directe
                 else if (_joinDialog.IsOpen) _joinDialog.Close();
-                else { _hostDialog.Close(); _keysDialog.Close(); _radioDialog.Close(); _joinDialog.Open(_hostIp.Value, _port.Value); }
+                else { _hostDialog.Close(); _keysDialog.Close(); _radioDialog.Close(); _wardrobeDialog.Cancel(); _joinDialog.Open(_hostIp.Value, _port.Value, PlayerName.Effective(_name.Value)); }
             }
             if (Hotkeys.Pressed(Hotkeys.F6) && !_guiBroken)
             {
                 if (_keysDialog.IsOpen) _keysDialog.Close();
-                else { _joinDialog.Close(); _hostDialog.Close(); _radioDialog.Close(); _keysDialog.Open(_keys); }
+                else { _joinDialog.Close(); _hostDialog.Close(); _radioDialog.Close(); _wardrobeDialog.Cancel(); _keysDialog.Open(_keys); }
+            }
+            if (Hotkeys.Pressed(Hotkeys.F5) && !_guiBroken)
+            {
+                if (_wardrobeDialog.IsOpen) _wardrobeDialog.Cancel();
+                else { _joinDialog.Close(); _hostDialog.Close(); _radioDialog.Close(); _keysDialog.Close(); _wardrobeDialog.Open(false); }
             }
             if (Hotkeys.Pressed(Hotkeys.F10)) { _session.Stop(); _remotes.Clear(); }
 
@@ -328,6 +351,20 @@ namespace PrecinctMP
             if (Hotkeys.Pressed(Hotkeys.F11)) _showHud = !_showHud;
         }
 
+        /// <summary>Ouvre la garde-robe une fois connecté, dès que le personnage est là et qu'aucune fenêtre n'est ouverte.</summary>
+        private void UpdateWardrobeOnConnect()
+        {
+            bool connected = _session.IsActive && _session.IsConnected;
+            if (connected && !_wasConnected && _wardrobeOnConnect.Value && !_guiBroken) _wardrobePending = true;
+            if (!connected) _wardrobePending = false;
+            _wasConnected = connected;
+            if (_wardrobePending && _local.Player != null && !AnyDialogOpen)
+            {
+                _wardrobePending = false;
+                _wardrobeDialog.Open(true);
+            }
+        }
+
         private void SafeDump()
         {
             try { Diagnostics.Dump(_local); }
@@ -343,6 +380,13 @@ namespace PrecinctMP
             if (det != _lastDetected) LoggerInstance.Msg(det ? $"Joueur détecté : {_local.Player.name} ({(_local.UsingGameApi ? "API du jeu" : "mode générique")})" : "Joueur perdu");
             if (veh != _lastInVehicle) LoggerInstance.Msg(veh ? $"Entré dans : {_local.VehicleName}" : "Sorti du véhicule");
             _lastDetected = det; _lastInVehicle = veh;
+        }
+
+        /// <summary>Le pseudo Steam n'est pas enregistré tel quel : il suivra un changement de pseudo Steam.</summary>
+        private void SaveName(string name)
+        {
+            string steam = PlayerName.Steam();
+            _name.Value = steam != null && name == steam ? "" : name;
         }
 
         private string NameOf(byte id) => _session.Names.TryGetValue(id, out var n) ? n : "Joueur " + id;

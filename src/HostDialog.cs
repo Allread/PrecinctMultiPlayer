@@ -16,11 +16,11 @@ namespace PrecinctMP
     public class HostDialog : ModalDialog
     {
         protected override float Width => 460f;
-        protected override float Height => 150f + Mathf.Max(1, _ips.Count) * 26f + 112f;
+        protected override float Height => 150f + Mathf.Max(1, _ips.Count) * 26f + 112f + (_running ? 0f : 30f);
         protected override string Title => _running ? "SESSION MULTIJOUEUR EN COURS" : "DÉBUTER UNE SESSION MULTIJOUEUR";
 
         private readonly List<(string ip, string label)> _ips = new List<(string, string)>();
-        private string _port = "", _error = "", _copied = "";
+        private string _port = "", _error = "", _copied = "", _name = "";
         private bool _running;
 
         // IP internet : récupérée une fois en arrière-plan, puis gardée en cache
@@ -28,11 +28,13 @@ namespace PrecinctMP
         private static volatile string _publicStatus = "";
         private static bool _fetching;
 
-        public System.Action<int> OnStart;
+        /// <summary>Appelé au démarrage : (port, pseudo).</summary>
+        public System.Action<int, string> OnStart;
         public System.Action OnStop;
 
-        public void Open(int port, bool alreadyHosting)
+        public void Open(int port, bool alreadyHosting, string name)
         {
+            _name = name ?? "";
             _port = port.ToString();
             _error = _copied = "";
             _running = alreadyHosting;
@@ -80,6 +82,11 @@ namespace PrecinctMP
             if (_running) GUI.Label(new Rect(x + 110, row, 90, 22), _port);
             else _port = GUI.TextField(new Rect(x + 110, row, 90, 22), _port, 5);
             row += 26;
+            if (!_running)
+            {
+                _name = NameField.Draw(x + 20, row + 2, Width - 40, _name);
+                row += 30;
+            }
 
             // Texte sur deux lignes (le style par défaut coupe sinon le texte trop long)
             var wrap = new GUIStyle(GUI.skin.label) { wordWrap = true };
@@ -96,8 +103,10 @@ namespace PrecinctMP
         {
             if (_running) { Close(); OnStop?.Invoke(); return; }
             if (!PortField.TryParse(_port, out int port)) { _error = "Port invalide (1 à 65535)."; return; }
+            string name = PlayerName.Clean(_name);
+            if (name.Length == 0) { _error = "Choisis un pseudo (ou clique sur Steam)."; return; }
             Close();
-            OnStart?.Invoke(port);
+            OnStart?.Invoke(port, name);
         }
 
         private static readonly string[] PublicIpServices =

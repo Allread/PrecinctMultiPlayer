@@ -28,6 +28,10 @@ namespace PrecinctMP
             public string CarPrefab, CarPaint;
             public int PaintTries;
             public float NextModelTry;
+            public Look ModelLook;              // tenue du modèle affiché
+            public Look PendingLook;            // tenue reçue, en attente de stabilité
+            public float PendingSince;
+            public float Speed;                 // vitesse au sol (m/s), déduite des positions reçues
 
             public Transform BodyRoot => Model != null ? Model.transform : Capsule.transform;
         }
@@ -109,6 +113,14 @@ namespace PrecinctMP
             if (r.HasState && s.Seq <= r.Last.Seq) return; // paquet en retard
             if (s.InVehicle && (s.VehicleType != r.CarType || s.Livery != r.CarLivery || (s.VehPrefab ?? "") != (r.CarPrefab ?? "")))
                 RebuildCar(r, s);
+            // Changement de tenue : on attend qu'elle soit stable 1 s (aperçu de la garde-robe)
+            if (!s.Look.Equals(r.PendingLook)) { r.PendingLook = s.Look; r.PendingSince = Time.time; }
+            float gap = Time.time - r.LastTime;
+            if (r.LastTime > 0f && gap > 0.01f && gap < 1f)
+            {
+                Vector3 d = s.Pos - r.Last.Pos; d.y = 0f;
+                r.Speed = Mathf.Lerp(r.Speed, d.magnitude / gap, 0.5f);
+            }
             r.Last = s;
             r.LastTime = Time.time;
             if (!r.HasState)
@@ -129,6 +141,14 @@ namespace PrecinctMP
                 var s = r.Last;
                 float age = Mathf.Min(Time.time - r.LastTime, 0.25f);
 
+                if (r.Model != null && !r.PendingLook.Equals(r.ModelLook) && Time.time - r.PendingSince > 1f)
+                {
+                    // Nouvelle tenue : on refait le modèle
+                    Object.Destroy(r.Model);
+                    r.Model = null;
+                    r.ModelAnim = null;
+                    r.NextModelTry = 0f;
+                }
                 if (r.Model == null) TryCreateModel(r);
 
                 // Passager de la voiture d'un autre joueur : on ne l'affiche pas (il est dans la voiture)
@@ -173,6 +193,7 @@ namespace PrecinctMP
                         try
                         {
                             r.ModelAnim.Apply(s.Anim, s.AnimParamCount, dt);
+                            r.ModelAnim.DriveFromSpeed(s.Anim, s.AnimParamCount, Time.time - r.LastTime > 0.5f ? 0f : r.Speed, dt);
                             r.ModelAnim.ApplyStates(s.AnimStates, Time.time);
                         }
                         catch { r.ModelAnim = null; }
@@ -188,12 +209,15 @@ namespace PrecinctMP
             if (_templateAnim == null || _templateRoot == null || Time.time < r.NextModelTry) return;
             r.NextModelTry = Time.time + 5f;
 
-            var animT = _templateAnim.transform;
+            // Copie du policier local, habillé un instant comme le joueur distant
+            var look = r.PendingLook;
+            var model = Appearance.CloneLocalAs(_templateRoot.gameObject, look, $"MP_Cop_{r.Id}", out var srcAnim);
+            if (model == null) return;
+            var animT = srcAnim != null ? srcAnim.transform : _templateAnim.transform;
             _modelOffsetPos = Quaternion.Inverse(_templateRoot.rotation) * (animT.position - _templateRoot.position);
             _modelOffsetRot = Quaternion.Inverse(_templateRoot.rotation) * animT.rotation;
-
-            var model = VisualClone.Create(_templateAnim.gameObject, $"MP_Cop_{r.Id}", keepAnimator: true);
-            if (model == null) return;
+            r.ModelLook = look;
+            if (look.Clothes != 0) MelonLoader.MelonLogger.Msg($"[MP] Tenue de {r.Name} : {look}");
 
             var anim = model.GetComponent<Animator>();
             if (anim == null) { Object.Destroy(model); return; }
