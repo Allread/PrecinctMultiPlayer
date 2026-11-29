@@ -59,6 +59,64 @@ namespace PrecinctMP
         /// <summary>Harmony : false = ne pas exécuter la méthode du jeu (pas de menu pause).</summary>
         public static bool FocusPrefix(bool __0) => !(Active && !__0);
 
+        // ---------- Diagnostic + filet de sécurité ----------
+#if IL2CPP
+        private static Il2Cpp.UIManager _ui;
+#endif
+        private static bool _lastFocused = true;
+        private static float _nextCheck;
+
+        /// <summary>
+        /// À chaque changement de focus : écrit dans le log l'état réel (option active ?
+        /// runInBackground ? pause du jeu ? vitesse du temps ?). Et si, malgré les patchs,
+        /// le jeu s'est mis en pause à cause du focus pendant une session, on referme la pause.
+        /// </summary>
+        public static void Tick(bool sessionActive)
+        {
+            bool focused;
+            try { focused = Application.isFocused; } catch { return; }
+
+            if (focused != _lastFocused)
+            {
+                _lastFocused = focused;
+                MelonLogger.Msg($"[MP] Focus {(focused ? "retrouvé" : "perdu")} : session={sessionActive}, option={Active}, " +
+                                $"runInBackground={Application.runInBackground}, timeScale={Time.timeScale:0.##}{PauseState()}");
+            }
+
+#if IL2CPP
+            if (!Active || Time.unscaledTime < _nextCheck) return;
+            _nextCheck = Time.unscaledTime + 0.25f;
+            try
+            {
+                if (_ui == null) _ui = UnityEngine.Object.FindObjectOfType<Il2Cpp.UIManager>();
+                if (_ui != null && _ui.IsPausedBecauseApplicationFocusLost())
+                {
+                    _ui.ShowPauseScreen(false);
+                    MelonLogger.Msg("[MP] Pause due à la perte de focus refermée (session en cours).");
+                }
+                if (!Application.runInBackground) Application.runInBackground = true; // le jeu l'a peut-être remis
+            }
+            catch (Exception e)
+            {
+                if (!_tickWarned) { _tickWarned = true; MelonLogger.Warning("[MP] Filet anti-pause : " + e.Message); }
+            }
+#endif
+        }
+        private static bool _tickWarned;
+
+        private static string PauseState()
+        {
+#if IL2CPP
+            try
+            {
+                if (_ui == null) _ui = UnityEngine.Object.FindObjectOfType<Il2Cpp.UIManager>();
+                if (_ui != null) return $", pauseFocusJeu={_ui.IsPausedBecauseApplicationFocusLost()}, peutPauser={_ui.CanPauseOnApplicationLoseFocus()}";
+            }
+            catch { }
+#endif
+            return "";
+        }
+
         /// <summary>À appeler à chaque image : actif pendant une session si l'option est cochée.</summary>
         public static void Update(bool wanted)
         {
