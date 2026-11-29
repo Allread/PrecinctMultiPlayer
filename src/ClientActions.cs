@@ -135,7 +135,7 @@ namespace PrecinctMP
         public string Radio = "B", Accept = "N", Refuse = "K", Passenger = "G";
 
         public static readonly string[] Labels =
-            { "Ordre de se rendre", "Plaquer", "Menotter", "Fouiller", "Radio (appel aux joueurs)", "Accepter un appel", "Refuser un appel", "Monter / descendre (passager)" };
+            { "Ordre de se rendre", "Plaquer", "Menotter", "Fouiller", "Radio (appel aux joueurs)", "Accepter un appel", "Refuser un appel", "Passager (si la touche du jeu est introuvable)" };
         public static readonly string[] Defaults = { "Y", "U", "I", "O", "B", "N", "K", "G" };
 
         public string[] ToArray() => new[] { Surrender, Tackle, Restrain, Search, Radio, Accept, Refuse, Passenger };

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using MelonLoader;
 using UnityEngine;
 
-[assembly: MelonInfo(typeof(PrecinctMP.Mod), "PrecinctMP", "0.7.0", "Anthony")]
+[assembly: MelonInfo(typeof(PrecinctMP.Mod), "PrecinctMP", "0.7.1", "Anthony")]
 [assembly: MelonGame(null, null)] // nom exact du jeu/éditeur à renseigner une fois connu
 
 namespace PrecinctMP
@@ -73,7 +73,7 @@ namespace PrecinctMP
             _keyRadio = cat.CreateEntry("KeyRadio", "B", "Ouvrir la radio (appel aux autres joueurs)");
             _keyAccept = cat.CreateEntry("KeyAcceptCall", "N", "Accepter un appel radio");
             _keyRefuse = cat.CreateEntry("KeyRefuseCall", "K", "Refuser un appel radio");
-            _keyPassenger = cat.CreateEntry("KeyPassenger", "G", "Monter / descendre en passager de la voiture d'un autre joueur");
+            _keyPassenger = cat.CreateEntry("KeyPassenger", "G", "Passager : touche de secours, utilisée seulement si la touche Monter du jeu est introuvable");
             var keyEntries = new[] { _keySurrender, _keyTackle, _keyRestrain, _keySearch, _keyRadio, _keyAccept, _keyRefuse, _keyPassenger };
             _keys.FromArray(System.Array.ConvertAll(keyEntries, e => e.Value));
 
@@ -243,7 +243,7 @@ namespace PrecinctMP
 
             string traffic = TrafficStatus();
             int extra = (_world.Status.Length > 0 ? 1 : 0) + (traffic.Length > 0 ? 1 : 0);
-            GUI.Box(new Rect(10, 10, 330, 70 + (_feed.Count + extra) * 18), "PrecinctMP 0.7.0");
+            GUI.Box(new Rect(10, 10, 330, 70 + (_feed.Count + extra) * 18), "PrecinctMP 0.7.1");
             GUI.Label(new Rect(20, 32, 310, 20), $"Réseau : {status}");
             GUI.Label(new Rect(20, 50, 310, 20), $"Local : {player} — {_remotes.Count} autre(s) joueur(s)");
             int line = 0;

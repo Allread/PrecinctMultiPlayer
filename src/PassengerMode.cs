@@ -49,15 +49,32 @@ namespace PrecinctMP
                 }
                 if (best.car == null) return;
 
-                Prompt = $"[{keys.Passenger}] Monter en passager avec {best.name}";
-                if (Hotkeys.Pressed(keys.PassengerVk)) Enter(best.id, best.name, best.car, local.Player.gameObject, feed);
+                Prompt = $"[{KeyLabel(keys)}] Monter en passager avec {best.name}";
+                if (KeyPressed(keys)) Enter(best.id, best.name, best.car, local.Player.gameObject, feed);
                 return;
             }
 
             _car = remotes.DriverCar(DriverId);
             if (_car == null) { Exit(feed, $"{_driverName} est descendu de la voiture."); return; }
-            Prompt = $"[{keys.Passenger}] Descendre de la voiture de {_driverName}";
-            if (Hotkeys.Pressed(keys.PassengerVk)) Exit(feed, "Tu descends de la voiture.");
+            Prompt = $"[{KeyLabel(keys)}] Descendre de la voiture de {_driverName}";
+            if (KeyPressed(keys)) Exit(feed, "Tu descends de la voiture.");
+        }
+
+        /// <summary>
+        /// Touche « monter dans un véhicule » DU JEU (lue dans Rewired, donc celle que tu as
+        /// réglée dans les options du jeu). Repli sur la touche du mod si elle est introuvable.
+        /// </summary>
+        private static bool KeyPressed(KeyBindings keys)
+        {
+            bool game = GameKeys.EnterVehiclePressed();
+            bool fallback = Hotkeys.Pressed(keys.PassengerVk);
+            return GameKeys.Available ? game : fallback;
+        }
+
+        private static string KeyLabel(KeyBindings keys)
+        {
+            if (!GameKeys.Available) return keys.Passenger;
+            return GameKeys.EnterVehicleKey.Length > 0 ? GameKeys.EnterVehicleKey : "touche Monter du jeu";
         }
 
         /// <summary>Après la logique du jeu : on recolle le personnage au siège passager.</summary>
