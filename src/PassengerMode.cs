@@ -31,6 +31,8 @@ namespace PrecinctMP
         private UnityEngine.CharacterController _cc;
         private bool _ccWasEnabled;
         private Rigidbody _rb;
+        private Vector3 _lastCarPos, _exitPos;
+        private Quaternion _lastCarRot = Quaternion.identity, _exitRot = Quaternion.identity;
         private bool _rbWasKinematic;
 
         public void Update(RemotePlayers remotes, LocalPlayer local, KeyBindings keys, Action<string> feed)
@@ -56,6 +58,8 @@ namespace PrecinctMP
 
             _car = remotes.DriverCar(DriverId);
             if (_car == null) { Exit(feed, $"{_driverName} est descendu de la voiture."); return; }
+            _lastCarPos = _car.position;
+            _lastCarRot = _car.rotation;
             Prompt = $"[{KeyLabel(keys)}] Descendre de la voiture de {_driverName}";
             if (KeyPressed(keys)) Exit(feed, "Tu descends de la voiture.");
         }
@@ -83,7 +87,10 @@ namespace PrecinctMP
         public void LateUpdate()
         {
             if (!Active || _car == null || _player == null) return;
-            _player.transform.SetPositionAndRotation(_car.TransformPoint(SeatOffset), _car.rotation);
+            Vector3 seat = _car.TransformPoint(SeatOffset);
+            _player.transform.SetPositionAndRotation(seat, _car.rotation);
+            // Le corps physique doit suivre aussi : sinon, à la sortie, il ramène le joueur là où il est monté
+            try { if (_rb != null) { _rb.position = seat; _rb.rotation = _car.rotation; } } catch { }
         }
 
         /// <summary>Complète l'état envoyé aux autres pendant le trajet.</summary>
@@ -108,6 +115,8 @@ namespace PrecinctMP
         {
             try
             {
+                _lastCarPos = car.position;
+                _lastCarRot = car.rotation;
                 DriverId = id;
                 _driverName = name;
                 _car = car;
@@ -143,13 +152,30 @@ namespace PrecinctMP
             {
                 if (_player != null)
                 {
-                    Vector3 pos = _car != null ? _car.TransformPoint(ExitOffset) : _player.transform.position;
-                    Quaternion rot = _car != null ? Quaternion.Euler(0f, _car.eulerAngles.y, 0f) : _player.transform.rotation;
-                    _player.transform.SetPositionAndRotation(pos, rot);
+                    // Côté passager de la dernière position connue de la voiture (même si elle a disparu)
+                    Vector3 carPos = _car != null ? _car.position : _lastCarPos;
+                    Quaternion carRot = _car != null ? _car.rotation : _lastCarRot;
+                    _exitPos = carPos + carRot * ExitOffset;
+                    if (Physics.Raycast(_exitPos + Vector3.up * 2f, Vector3.down, out var hit, 6f, ~0, QueryTriggerInteraction.Ignore))
+                        _exitPos.y = hit.point.y + 0.05f;
+                    _exitRot = Quaternion.Euler(0f, carRot.eulerAngles.y, 0f);
+                    _player.transform.SetPositionAndRotation(_exitPos, _exitRot);
                 }
             }
             catch { }
+            var rb = _rb;
+            var player = _player;
             Restore();
+            try
+            {
+                if (player != null)
+                {
+                    player.transform.SetPositionAndRotation(_exitPos, _exitRot);
+                    if (rb != null) { rb.position = _exitPos; rb.rotation = _exitRot; if (!rb.isKinematic) { rb.velocity = Vector3.zero; rb.angularVelocity = Vector3.zero; } }
+                    Physics.SyncTransforms();
+                }
+            }
+            catch { }
             feed(message);
         }
 

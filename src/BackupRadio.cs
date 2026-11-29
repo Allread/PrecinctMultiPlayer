@@ -127,7 +127,7 @@ namespace PrecinctMP
             _calls.RemoveAll(c => now - c.Received > AlertTimeout);
             if (_myCallId != 0 && now - _myCallTime > AlertTimeout) { _myCallId = 0; _responders.Clear(); }
 
-            if (!myPos.HasValue) return;
+            if (!myPos.HasValue) { WaypointTarget = null; return; }
             foreach (var c in _calls)
             {
                 if (!c.Accepted || c.Arrived) continue;
@@ -139,16 +139,18 @@ namespace PrecinctMP
                 }
             }
 
-            // Point GPS sur la carte vers l'appel accepté le plus récent (suit l'appelant)
+            // Point GPS vers l'appel accepté le plus récent (suit l'appelant) : posé par Mod
             Call target = null;
             foreach (var c in _calls) if (c.Accepted && !c.Arrived) { target = c; break; }
-            if (target != null) GameMap.SetWaypoint(Where(target));
-            else GameMap.ClearOurWaypoint();
+            WaypointTarget = target != null ? Where(target) : (Vector3?)null;
         }
+
+        /// <summary>Destination GPS voulue par la radio (appel accepté), sinon null.</summary>
+        public Vector3? WaypointTarget { get; private set; }
 
         public void Clear()
         {
-            GameMap.ClearOurWaypoint();
+            WaypointTarget = null;
             _calls.Clear();
             _myCallId = 0;
             _responders.Clear();

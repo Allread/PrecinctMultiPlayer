@@ -343,6 +343,25 @@ namespace PrecinctMP
             }
         }
 
+        /// <summary>
+        /// Suspect que l'hôte poursuit (en voiture, ni arrêté ni menotté), le plus proche de nous :
+        /// il reçoit le point GPS chez le client.
+        /// </summary>
+        public Vector3? PursuitTarget(Vector3 me)
+        {
+            Vector3? best = null;
+            float bestD = float.MaxValue;
+            foreach (var v in _suspects.Values)
+            {
+                var s = v.Last;
+                if (!s.InVehicle || v.Car == null || !v.Car.activeInHierarchy) continue;
+                if (s.Status >= 2) continue; // arrêté, neutralisé, enfui, menotté
+                float d = (v.Car.transform.position - me).sqrMagnitude;
+                if (d < bestD) { bestD = d; best = v.Car.transform.position; }
+            }
+            return best;
+        }
+
         public static string StatusName(byte s) => s switch
         {
             0 => "",

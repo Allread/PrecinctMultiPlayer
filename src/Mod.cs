@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using MelonLoader;
 using UnityEngine;
 
-[assembly: MelonInfo(typeof(PrecinctMP.Mod), "PrecinctMP", "0.8.6", "Anthony")]
+[assembly: MelonInfo(typeof(PrecinctMP.Mod), "PrecinctMP", "0.8.7", "Anthony")]
 [assembly: MelonGame(null, null)] // nom exact du jeu/éditeur à renseigner une fois connu
 
 namespace PrecinctMP
@@ -200,6 +200,7 @@ namespace PrecinctMP
             if (!_session.IsActive) { if (_clientTraffic.Count > 0 || _clientTraffic.ZoneActive) _clientTraffic.Clear(); }
             else if (!_session.IsHost) _clientTraffic.Update();
             _radio.Update(_local.Player != null ? (_local.Vehicle != null ? _local.Vehicle.position : _local.Player.position) : (Vector3?)null);
+            UpdateWaypoint();
             if (!AnyDialogOpen) _clientActions.Update(_session, _sharedView, _local, _keys, _shotDamage.Value);
             if (_session.IsConnected) { if (!AnyDialogOpen) _passenger.Update(_remotes, _local, _keys, Feed); }
             else _passenger.Clear(Feed);
@@ -260,7 +261,7 @@ namespace PrecinctMP
 
             string traffic = TrafficStatus();
             int extra = (_world.Status.Length > 0 ? 1 : 0) + (traffic.Length > 0 ? 1 : 0);
-            GUI.Box(new Rect(10, 10, 330, 70 + (_feed.Count + extra) * 18), "PrecinctMP 0.8.6");
+            GUI.Box(new Rect(10, 10, 330, 70 + (_feed.Count + extra) * 18), "PrecinctMP 0.8.7");
             GUI.Label(new Rect(20, 32, 310, 20), $"Réseau : {status}");
             GUI.Label(new Rect(20, 50, 310, 20), $"Local : {player} — {_remotes.Count} autre(s) joueur(s)");
             int line = 0;
@@ -363,6 +364,19 @@ namespace PrecinctMP
                 _wardrobePending = false;
                 _wardrobeDialog.Open(true);
             }
+        }
+
+        /// <summary>
+        /// Point GPS du mod : l'appel radio accepté en priorité, sinon (client) le suspect poursuivi
+        /// par l'hôte. Le point suit sa cible ; il disparaît quand il n'y a plus de cible.
+        /// </summary>
+        private void UpdateWaypoint()
+        {
+            Vector3? target = _radio.WaypointTarget;
+            if (!target.HasValue && _session.IsConnected && !_session.IsHost && _local.Player != null)
+                target = _sharedView.PursuitTarget(_local.Player.position);
+            if (target.HasValue) GameMap.SetWaypoint(target.Value, 25f);
+            else GameMap.ClearOurWaypoint();
         }
 
         private void SafeDump()

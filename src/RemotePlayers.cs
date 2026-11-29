@@ -26,6 +26,7 @@ namespace PrecinctMP
             public bool HasState;
             public int CarType = -1, CarLivery = -1;
             public string CarPrefab, CarPaint;
+            public bool CarParked, WasDriving;   // voiture laissée garée quand le joueur en descend
             public int PaintTries;
             public float NextModelTry;
             public Look ModelLook;              // tenue du modèle affiché
@@ -154,14 +155,19 @@ namespace PrecinctMP
                 // Passager de la voiture d'un autre joueur : on ne l'affiche pas (il est dans la voiture)
                 if (s.Passenger)
                 {
-                    r.Car.SetActive(false);
+                    r.Car.SetActive(r.CarParked);
                     r.Capsule.SetActive(false);
                     if (r.Model != null) r.Model.SetActive(false);
                     PlaceBody(r, s.Pos, s.Rot);
                     continue;
                 }
 
-                r.Car.SetActive(s.InVehicle);
+                // En descendant, sa voiture reste garée là où il l'a laissée (avant : elle disparaissait)
+                if (s.InVehicle) r.CarParked = false;
+                else if (r.WasDriving) r.CarParked = true;
+                r.WasDriving = s.InVehicle;
+                r.Car.SetActive(s.InVehicle || r.CarParked);
+                SetCarSolid(r, r.CarParked && !s.InVehicle);
                 if (r.Model != null) { r.Model.SetActive(!s.InVehicle); r.Capsule.SetActive(false); }
                 else r.Capsule.SetActive(!s.InVehicle);
 
@@ -320,6 +326,14 @@ namespace PrecinctMP
                 string siren = r.Last.InVehicle && r.Last.Siren != 0 ? "  [GYRO]" : "";
                 GUI.Label(rect, $"{r.Name}  ({Vector3.Distance(cam.transform.position, anchor):0} m){siren}");
             }
+        }
+
+        /// <summary>Voiture garée : on peut la percuter (boîte de la vraie carrosserie). En route : pas de collision.</summary>
+        private static void SetCarSolid(Remote r, bool solid)
+        {
+            if (r.Car == null) return;
+            var box = r.Car.GetComponent<BoxCollider>();
+            if (box != null && box.enabled != solid) box.enabled = solid;
         }
 
         private static GameObject MakeGhost(PrimitiveType type, string name, Vector3 scale, Color color)

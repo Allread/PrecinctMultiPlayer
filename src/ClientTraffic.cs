@@ -223,20 +223,24 @@ namespace PrecinctMP
         {
             try
             {
+                // Boîte reprise de la vraie voiture (voir VehicleVisual.CopyBodyBox)
+                var own = go.GetComponent<BoxCollider>();
+                if (own != null) { own.enabled = true; AddKinematicBody(go, useExistingCollider: true); return; }
+
                 var t = go.transform;
                 t.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
                 Bounds b = default;
                 bool has = false;
-                foreach (var r in go.GetComponentsInChildren<Renderer>())
+                foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
                 {
-                    if (r == null) continue;
+                    if (r == null || r.name.ToLowerInvariant().Contains("shadow") || r.name.ToLowerInvariant().Contains("light")) continue;
                     if (!has) { b = r.bounds; has = true; } else b.Encapsulate(r.bounds);
                 }
                 var box = go.AddComponent<BoxCollider>();
                 if (has)
                 {
                     box.center = b.center;
-                    box.size = new Vector3(b.size.x * 0.95f, b.size.y * 0.9f, b.size.z * 0.97f);
+                    box.size = new Vector3(b.size.x * 0.85f, b.size.y * 0.85f, b.size.z * 0.92f);
                 }
                 else
                 {

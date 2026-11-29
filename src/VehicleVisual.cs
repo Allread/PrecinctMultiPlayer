@@ -34,10 +34,32 @@ namespace PrecinctMP
                 Object.Destroy(clone);
                 return null;
             }
+            if (clone != null) CopyBodyBox(source, clone);
             return clone;
 #else
             return null;
 #endif
+        }
+
+        /// <summary>
+        /// Boîte de collision de la carrosserie, reprise de la vraie voiture (désactivée : c'est à
+        /// l'appelant de l'activer). Bien plus juste que la boîte englobante des rendus, qui
+        /// compte aussi les phares, ombres et effets (d'où des chocs « à distance »).
+        /// </summary>
+        private static void CopyBodyBox(GameObject source, GameObject clone)
+        {
+            try
+            {
+                BoxCollider best = null;
+                foreach (var b in source.GetComponents<BoxCollider>())
+                    if (b != null && !b.isTrigger && (best == null || b.size.sqrMagnitude < best.size.sqrMagnitude)) best = b;
+                if (best == null) return;
+                var box = clone.AddComponent<BoxCollider>();
+                box.center = best.center;
+                box.size = best.size;
+                box.enabled = false;
+            }
+            catch { }
         }
 
         private static bool HasVisibleMesh(GameObject go)
@@ -80,126 +102,106 @@ namespace PrecinctMP
             }
             catch { }
             string colors = "";
-            try { colors = ColorsOf(vc.gameObject); } catch (Exception e) { WarnOnce("lecture des couleurs", e); }
+            try { colors = UpdaterColorsOf(vc.gameObject); } catch (Exception e) { WarnOnce("lecture des couleurs", e); }
 
             string paint = colors.Length > 0 ? (variants.Length > 0 ? variants + "|" + colors : colors) : variants;
             _paintCache[vc.Pointer] = (paint, now);
             return paint;
         }
 
-        private const int MaxColorEntries = 6;
+        // Le jeu peint les voitures avec son composant MaterialPropertyBlockUpdater : une liste de
+        // propriétés (couleur de peinture, reflet, feux...) appliquées aux rendus de la voiture.
+        // L'hôte envoie les couleurs qui diffèrent de leur valeur par défaut : « %index:RRGGBBAA,... ».
+        // Le client retrouve l'identifiant shader de chaque index sur une vraie voiture de sa scène
+        // et applique les couleurs directement sur les rendus de la copie.
         private static MaterialPropertyBlock _mpb;
-        private static readonly Dictionary<int, List<string>> _shaderColorProps = new Dictionary<int, List<string>>();
-        private static readonly string[] CommonColorNames =
-        {
-            "_Color", "_BaseColor", "_AlbedoColor", "_AlbedoColour", "_PaintColor", "_PaintColour", "_MainColor",
-            "_Colour", "_FresnelColor", "_FresnelColour", "_TintColor", "_SecondaryColor", "_SecondaryColour",
-            "_Color2", "_StripeColor", "_StripeColour",
-        };
+        private static Type _colorPropType;
+        private static System.Reflection.PropertyInfo _colorValueProp, _colorDefaultProp;
+        private static int[] _shaderIds;
+        private static float _nextIdsTry;
 
-        /// <summary>Hôte : couleurs des matériaux de carrosserie (bloc de propriétés, sinon matériau).</summary>
-        private static string ColorsOf(GameObject car)
+        private static bool EnsureColorPropType()
         {
-            if (_mpb == null) _mpb = new MaterialPropertyBlock();
-            var done = new HashSet<string>();
-            var sb = new System.Text.StringBuilder();
-            int count = 0;
-            foreach (var r in car.GetComponentsInChildren<Renderer>(true))
+            if (_colorPropType != null) return true;
+            foreach (var t in typeof(Il2Cpp.MaterialPropertyBlockUpdater).Assembly.GetTypes())
             {
-                if (r == null) continue;
-                var m = r.sharedMaterial;
-                if (m == null || !IsPaint(m)) continue;
-                string mat = CleanMatName(m.name);
-                r.GetPropertyBlock(_mpb);
-                foreach (var prop in ColorPropsOf(m))
-                {
-                    if (count >= MaxColorEntries) break;
-                    if (!done.Add(mat + "/" + prop)) continue;
-                    int id = Shader.PropertyToID(prop);
-                    Color col;
-                    if (_mpb.HasColor(id)) col = _mpb.GetColor(id);
-                    else if (_mpb.HasVector(id)) col = _mpb.GetVector(id);
-                    else col = m.GetColor(id);
-                    sb.Append(sb.Length == 0 ? "#" : ",");
-                    sb.Append(Fnv(mat).ToString("x8")).Append(Fnv(prop).ToString("x8")).Append(Hex(col));
-                    count++;
-                }
+                if (t.Name != "MaterialColorProperty") continue;
+                _colorPropType = t;
+                _colorValueProp = t.GetProperty("_colorValue");
+                _colorDefaultProp = t.GetProperty("_defaultValue");
+                break;
             }
-            if (count == 0 && _noPaintLogged.Add(CleanName(car.name)) && _noPaintLogged.Count <= 5)
-                MelonLogger.Msg($"[MP] Peinture : aucune carrosserie détectée sur {CleanName(car.name)}");
+            return _colorPropType != null && _colorValueProp != null;
+        }
+
+        /// <summary>Hôte : couleurs modifiées par le jeu sur cette voiture.</summary>
+        private static string UpdaterColorsOf(GameObject car)
+        {
+            var u = car.GetComponentInChildren<Il2Cpp.MaterialPropertyBlockUpdater>(true);
+            if (u == null || !EnsureColorPropType()) return "";
+            var list = u._materialProperties;
+            if (list == null) return "";
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < list.Count && i < 64; i++)
+            {
+                var p = list[i];
+                if (p == null || p.GetIl2CppType().Name != "MaterialColorProperty") continue;
+                object cp = Activator.CreateInstance(_colorPropType, p.Pointer);
+                Color v = (Color)_colorValueProp.GetValue(cp);
+                if (_colorDefaultProp != null && (Color)_colorDefaultProp.GetValue(cp) == v) continue;
+                sb.Append(sb.Length == 0 ? "%" : ",").Append(i).Append(':').Append(Hex(v));
+            }
             return sb.ToString();
         }
-        private static readonly HashSet<string> _noPaintLogged = new HashSet<string>();
 
-        /// <summary>Client : applique les couleurs « #... » sur les carrosseries de la copie.</summary>
-        private static int ApplyColors(GameObject car, string part)
+        /// <summary>Client : identifiants shader des propriétés, lus sur une vraie voiture déjà préparée par le jeu.</summary>
+        private static int[] ShaderIds()
         {
-            if (_mpb == null) _mpb = new MaterialPropertyBlock();
-            var entries = new List<(uint mat, uint prop, Color col)>();
-            foreach (var e in part.TrimStart('#').Split(','))
+            if (_shaderIds != null || Time.unscaledTime < _nextIdsTry) return _shaderIds;
+            _nextIdsTry = Time.unscaledTime + 5f;
+            try
             {
-                if (e.Length != 24) continue;
-                try
+                foreach (var u in Resources.FindObjectsOfTypeAll<Il2Cpp.MaterialPropertyBlockUpdater>())
                 {
-                    entries.Add((Convert.ToUInt32(e.Substring(0, 8), 16), Convert.ToUInt32(e.Substring(8, 8), 16), FromHex(e.Substring(16, 8))));
+                    if (u == null || !u.gameObject.scene.IsValid() || u.gameObject.name.StartsWith("MP_")) continue;
+                    var list = u._materialProperties;
+                    if (list == null || list.Count == 0) continue;
+                    var ids = new int[list.Count];
+                    for (int i = 0; i < list.Count; i++) ids[i] = list[i] != null ? list[i]._shaderPropertyID : 0;
+                    _shaderIds = ids;
+                    MelonLogger.Msg($"[MP] Peinture : {ids.Length} propriété(s) de couleur repérées sur {CleanName(u.gameObject.name)}");
+                    break;
                 }
-                catch { }
+            }
+            catch (Exception e) { WarnOnce("propriétés de peinture", e); }
+            return _shaderIds;
+        }
+
+        /// <summary>Client : applique « %index:RRGGBBAA,... » sur tous les rendus de la copie.</summary>
+        private static int ApplyUpdaterColors(GameObject car, string part)
+        {
+            var ids = ShaderIds();
+            if (ids == null) return -1;
+            if (_mpb == null) _mpb = new MaterialPropertyBlock();
+            var entries = new List<(int id, Color col)>();
+            foreach (var e in part.TrimStart('%').Split(','))
+            {
+                int k = e.IndexOf(':');
+                if (k <= 0 || e.Length - k - 1 != 8) continue;
+                if (!int.TryParse(e.Substring(0, k), out int idx) || idx < 0 || idx >= ids.Length || ids[idx] == 0) continue;
+                try { entries.Add((ids[idx], FromHex(e.Substring(k + 1)))); } catch { }
             }
             if (entries.Count == 0) return 0;
-
-            int applied = 0;
+            int n = 0;
             foreach (var r in car.GetComponentsInChildren<Renderer>(true))
             {
                 if (r == null) continue;
-                var m = r.sharedMaterial;
-                if (m == null || !IsPaint(m)) continue;
-                uint mat = Fnv(CleanMatName(m.name));
-                bool any = false;
                 r.GetPropertyBlock(_mpb);
-                foreach (var prop in ColorPropsOf(m))
-                {
-                    uint ph = Fnv(prop);
-                    foreach (var en in entries)
-                    {
-                        if (en.mat != mat || en.prop != ph) continue;
-                        _mpb.SetColor(Shader.PropertyToID(prop), en.col);
-                        any = true;
-                    }
-                }
-                if (any) { r.SetPropertyBlock(_mpb); applied++; }
+                foreach (var en in entries) _mpb.SetColor(en.id, en.col);
+                r.SetPropertyBlock(_mpb);
+                n++;
             }
-            return applied;
-        }
-
-        private static bool IsPaint(Material m)
-        {
-            try { return Il2Cpp.MaterialPropertyBlockUpdater.IsCarPaintShader(m); }
-            catch
-            {
-                try { return m.shader != null && m.shader.name.ToLowerInvariant().Contains("paint"); } catch { return false; }
-            }
-        }
-
-        /// <summary>Propriétés de couleur du shader (liste du shader, sinon noms courants présents).</summary>
-        private static List<string> ColorPropsOf(Material m)
-        {
-            var sh = m.shader;
-            int key = sh != null ? sh.GetInstanceID() : 0;
-            if (_shaderColorProps.TryGetValue(key, out var list)) return list;
-            list = new List<string>();
-            try
-            {
-                int n = sh.GetPropertyCount();
-                for (int i = 0; i < n; i++)
-                    if (sh.GetPropertyType(i) == UnityEngine.Rendering.ShaderPropertyType.Color) list.Add(sh.GetPropertyName(i));
-            }
-            catch
-            {
-                list.Clear();
-                foreach (var name in CommonColorNames) if (m.HasProperty(name)) list.Add(name);
-            }
-            _shaderColorProps[key] = list;
-            return list;
+            return n;
         }
 
         private static string CleanMatName(string n) => (n ?? "").Replace(" (Instance)", "").Trim();
@@ -239,7 +241,7 @@ namespace PrecinctMP
             string variants = "", colors = "";
             foreach (var part in paintId.Split('|'))
             {
-                if (part.StartsWith("#")) colors = part;
+                if (part.StartsWith("%") || part.StartsWith("#")) colors = part;
                 else if (part.StartsWith("@")) variants = part;
                 else if (part.Length > 0) variants = part; // ancien identifiant
             }
@@ -264,8 +266,10 @@ namespace PrecinctMP
             {
                 try
                 {
-                    int n = ApplyColors(car, colors);
-                    if (_paintLogs < 5) { _paintLogs++; MelonLogger.Msg($"[MP] Peinture appliquée : {CleanName(car.name)} ({n} pièce(s)) {paintId}"); }
+                    if (colors[0] != '%') return true; // ancien format (v0.8.5) : ignoré
+                    int n = ApplyUpdaterColors(car, colors);
+                    if (n < 0) return false; // pas encore de voiture de référence : on réessaiera
+                    if (_paintLogs < 5) { _paintLogs++; MelonLogger.Msg($"[MP] Peinture appliquée : {CleanName(car.name)} ({n} rendu(s)) {paintId}"); }
                 }
                 catch (Exception e) { WarnOnce("couleurs", e); }
             }
