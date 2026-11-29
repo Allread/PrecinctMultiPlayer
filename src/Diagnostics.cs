@@ -86,7 +86,7 @@ namespace PrecinctMP
                 if (ep == null || !ep.gameObject.scene.IsValid()) continue;
                 total++;
                 bool link = false;
-                try { link = ep._linkable; } catch { }
+                try { link = ep._linkable != Il2Cpp.BuildingEntryPoint.LinkableEntryPoint.NotLinked; } catch { }
                 if (link) linkable++;
                 float d = Vector3.Distance(ep.transform.position, origin);
                 if (d <= Near) sb.AppendLine(DescribeEntry(ep, d));
