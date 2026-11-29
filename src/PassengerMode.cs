@@ -1,0 +1,153 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace PrecinctMP
+{
+    /// <summary>
+    /// Mode passager : monter dans la voiture d'un autre joueur.
+    /// La voiture de l'autre n'est qu'une copie visuelle (pas de portes ni de sièges pour le jeu),
+    /// donc le mod gère lui-même le trajet :
+    ///  - ton personnage est masqué, sa physique et tes commandes sont coupées ;
+    ///  - à chaque image, il est placé au siège passager de la voiture du conducteur :
+    ///    la caméra du jeu le suit, tu vois la route ;
+    ///  - les autres joueurs reçoivent « passager de X » et ne t'affichent plus.
+    /// Descente : touche passager, ou automatiquement si le conducteur sort / se déconnecte.
+    /// </summary>
+    public class PassengerMode
+    {
+        private const float EnterRange = 4.5f;
+        private static readonly Vector3 SeatOffset = new Vector3(0.45f, 0.35f, -0.1f); // côté passager avant
+        private static readonly Vector3 ExitOffset = new Vector3(2.6f, 0.2f, 0f);       // à droite de la voiture
+
+        public bool Active { get; private set; }
+        public byte DriverId { get; private set; }
+        public string Prompt { get; private set; } = "";
+
+        private string _driverName;
+        private Transform _car;
+        private GameObject _player;
+        private readonly List<Renderer> _hidden = new List<Renderer>();
+        private UnityEngine.CharacterController _cc;
+        private bool _ccWasEnabled;
+        private Rigidbody _rb;
+        private bool _rbWasKinematic;
+
+        public void Update(RemotePlayers remotes, LocalPlayer local, KeyBindings keys, Action<string> feed)
+        {
+            Prompt = "";
+            if (!Active)
+            {
+                if (local.Player == null || local.Vehicle != null) return;
+                Vector3 me = local.Player.position;
+                (byte id, string name, Transform car) best = default;
+                float bestD = EnterRange;
+                foreach (var d in remotes.Drivers())
+                {
+                    float dist = Vector3.Distance(me, d.car.position);
+                    if (dist <= bestD) { bestD = dist; best = d; }
+                }
+                if (best.car == null) return;
+
+                Prompt = $"[{keys.Passenger}] Monter en passager avec {best.name}";
+                if (Hotkeys.Pressed(keys.PassengerVk)) Enter(best.id, best.name, best.car, local.Player.gameObject, feed);
+                return;
+            }
+
+            _car = remotes.DriverCar(DriverId);
+            if (_car == null) { Exit(feed, $"{_driverName} est descendu de la voiture."); return; }
+            Prompt = $"[{keys.Passenger}] Descendre de la voiture de {_driverName}";
+            if (Hotkeys.Pressed(keys.PassengerVk)) Exit(feed, "Tu descends de la voiture.");
+        }
+
+        /// <summary>Après la logique du jeu : on recolle le personnage au siège passager.</summary>
+        public void LateUpdate()
+        {
+            if (!Active || _car == null || _player == null) return;
+            _player.transform.SetPositionAndRotation(_car.TransformPoint(SeatOffset), _car.rotation);
+        }
+
+        /// <summary>Complète l'état envoyé aux autres pendant le trajet.</summary>
+        public void Decorate(ref PlayerState s)
+        {
+            if (!Active || _car == null) return;
+            s.Passenger = true;
+            s.DriverId = DriverId;
+            s.InVehicle = false;
+            s.Anim = null;
+            s.AnimStates = null;
+            s.Pos = _car.position;
+            s.Rot = _car.rotation;
+        }
+
+        public void Clear(Action<string> feed)
+        {
+            if (Active) Exit(feed, "Mode passager terminé.");
+        }
+
+        private void Enter(byte id, string name, Transform car, GameObject player, Action<string> feed)
+        {
+            try
+            {
+                DriverId = id;
+                _driverName = name;
+                _car = car;
+                _player = player;
+
+                // Personnage masqué (il est dans la voiture)
+                _hidden.Clear();
+                foreach (var r in player.GetComponentsInChildren<Renderer>())
+                    if (r != null && r.enabled) { r.enabled = false; _hidden.Add(r); }
+
+                // Physique coupée : on le déplace nous-mêmes
+                _cc = player.GetComponentInChildren<UnityEngine.CharacterController>();
+                if (_cc != null) { _ccWasEnabled = _cc.enabled; _cc.enabled = false; }
+                _rb = player.GetComponentInChildren<Rigidbody>();
+                if (_rb != null) { _rbWasKinematic = _rb.isKinematic; _rb.isKinematic = true; }
+
+#if IL2CPP
+                GameApi.SetInputBlocked(true, "passenger");
+#endif
+                Active = true;
+                feed($"Tu montes en passager avec {name}.");
+            }
+            catch (Exception e)
+            {
+                MelonLoader.MelonLogger.Warning("[MP] Mode passager impossible : " + e.Message);
+                Restore();
+            }
+        }
+
+        private void Exit(Action<string> feed, string message)
+        {
+            try
+            {
+                if (_player != null)
+                {
+                    Vector3 pos = _car != null ? _car.TransformPoint(ExitOffset) : _player.transform.position;
+                    Quaternion rot = _car != null ? Quaternion.Euler(0f, _car.eulerAngles.y, 0f) : _player.transform.rotation;
+                    _player.transform.SetPositionAndRotation(pos, rot);
+                }
+            }
+            catch { }
+            Restore();
+            feed(message);
+        }
+
+        private void Restore()
+        {
+            foreach (var r in _hidden) if (r != null) r.enabled = true;
+            _hidden.Clear();
+            try { if (_cc != null) _cc.enabled = _ccWasEnabled; } catch { }
+            try { if (_rb != null) _rb.isKinematic = _rbWasKinematic; } catch { }
+            _cc = null;
+            _rb = null;
+#if IL2CPP
+            GameApi.SetInputBlocked(false, "passenger");
+#endif
+            Active = false;
+            _car = null;
+            _player = null;
+        }
+    }
+}

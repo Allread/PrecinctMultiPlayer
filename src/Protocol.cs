@@ -39,6 +39,8 @@ namespace PrecinctMP
         public byte Siren;       // Il2Cpp.Siren.SirenState (0 = éteinte)
         public string VehPrefab; // nom du modèle de la voiture
         public string VehPaint;  // identifiant de la peinture
+        public bool Passenger;   // passager de la voiture d'un autre joueur (mode passager du mod)
+        public byte DriverId;    // id du conducteur si Passenger
         public float[] Anim;     // à pied : paramètres Animator + poids des calques (voir AnimatorSync)
         public byte AnimParamCount;
         public AnimatorSync.LayerState[] AnimStates; // état joué par calque (actions ponctuelles)
@@ -50,9 +52,10 @@ namespace PrecinctMP
             w.Put(Seq);
             Net.PutVec(w, Pos);
             Net.PutQuat(w, Rot);
-            bool hasAnim = !InVehicle && Anim != null && Anim.Length > 0;
-            byte flags = (byte)((InVehicle ? 1 : 0) | (hasAnim ? 2 : 0));
+            bool hasAnim = !InVehicle && !Passenger && Anim != null && Anim.Length > 0;
+            byte flags = (byte)((InVehicle ? 1 : 0) | (hasAnim ? 2 : 0) | (Passenger ? 4 : 0));
             w.Put(flags);
+            if (Passenger) w.Put(DriverId);
             if (InVehicle)
             {
                 Net.PutVec(w, VehPos);
@@ -87,6 +90,8 @@ namespace PrecinctMP
             };
             byte flags = r.GetByte();
             s.InVehicle = (flags & 1) != 0;
+            s.Passenger = (flags & 4) != 0;
+            if (s.Passenger) s.DriverId = r.GetByte();
             if (s.InVehicle)
             {
                 s.VehPos = Net.GetVec(r);
@@ -116,7 +121,7 @@ namespace PrecinctMP
 
     public static class Net
     {
-        public const int ProtocolVersion = 11;
+        public const int ProtocolVersion = 12;
         public const string ConnectionKey = "PrecinctMP";
 
         public static void PutVec(NetDataWriter w, Vector3 v) { w.Put(v.x); w.Put(v.y); w.Put(v.z); }

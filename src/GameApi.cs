@@ -106,14 +106,21 @@ namespace PrecinctMP
         /// On ne débloque que si c'est nous qui avons bloqué, pour ne pas casser
         /// une cinématique ou un menu du jeu.
         /// </summary>
-        public static void SetInputBlocked(bool blocked)
+        private static readonly System.Collections.Generic.HashSet<string> _blockers = new System.Collections.Generic.HashSet<string>();
+
+        /// <summary>
+        /// Plusieurs demandeurs (fenêtres, mode passager) : les commandes restent bloquées
+        /// tant qu'au moins un le demande.
+        /// </summary>
+        public static void SetInputBlocked(bool blocked, string owner = "dialog")
         {
+            if (blocked) _blockers.Add(owner); else _blockers.Remove(owner);
             if (!Find()) return;
             try
             {
                 var input = _player.GetPlayerInput();
                 if (input == null) return;
-                if (blocked)
+                if (_blockers.Count > 0)
                 {
                     if (!input.IsPlayerInputDisabled())
                     {

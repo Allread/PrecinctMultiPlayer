@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using MelonLoader;
 using UnityEngine;
 
-[assembly: MelonInfo(typeof(PrecinctMP.Mod), "PrecinctMP", "0.6.5", "Anthony")]
+[assembly: MelonInfo(typeof(PrecinctMP.Mod), "PrecinctMP", "0.7.0", "Anthony")]
 [assembly: MelonGame(null, null)] // nom exact du jeu/éditeur à renseigner une fois connu
 
 namespace PrecinctMP
@@ -27,7 +27,8 @@ namespace PrecinctMP
         private MelonPreferences_Entry<int> _port;
         private MelonPreferences_Entry<float> _minVehicleMass, _shotDamage;
         private MelonPreferences_Entry<bool> _runInBackground;
-        private MelonPreferences_Entry<string> _keySurrender, _keyTackle, _keyRestrain, _keySearch, _keyRadio, _keyAccept, _keyRefuse;
+        private MelonPreferences_Entry<string> _keySurrender, _keyTackle, _keyRestrain, _keySearch, _keyRadio, _keyAccept, _keyRefuse, _keyPassenger;
+        private readonly PassengerMode _passenger = new PassengerMode();
         private readonly KeyBindings _keys = new KeyBindings();
         private readonly ClientActions _clientActions = new ClientActions();
 
@@ -72,7 +73,8 @@ namespace PrecinctMP
             _keyRadio = cat.CreateEntry("KeyRadio", "B", "Ouvrir la radio (appel aux autres joueurs)");
             _keyAccept = cat.CreateEntry("KeyAcceptCall", "N", "Accepter un appel radio");
             _keyRefuse = cat.CreateEntry("KeyRefuseCall", "K", "Refuser un appel radio");
-            var keyEntries = new[] { _keySurrender, _keyTackle, _keyRestrain, _keySearch, _keyRadio, _keyAccept, _keyRefuse };
+            _keyPassenger = cat.CreateEntry("KeyPassenger", "G", "Monter / descendre en passager de la voiture d'un autre joueur");
+            var keyEntries = new[] { _keySurrender, _keyTackle, _keyRestrain, _keySearch, _keyRadio, _keyAccept, _keyRefuse, _keyPassenger };
             _keys.FromArray(System.Array.ConvertAll(keyEntries, e => e.Value));
 
             _keysDialog.OnSave = k =>
@@ -184,11 +186,13 @@ namespace PrecinctMP
             else if (!_session.IsHost) _clientTraffic.Update();
             _radio.Update(_local.Player != null ? (_local.Vehicle != null ? _local.Vehicle.position : _local.Player.position) : (Vector3?)null);
             if (!AnyDialogOpen) _clientActions.Update(_session, _sharedView, _local, _keys, _shotDamage.Value);
+            if (_session.IsConnected) { if (!AnyDialogOpen) _passenger.Update(_remotes, _local, _keys, Feed); }
+            else _passenger.Clear(Feed);
 
             if (_session.IsConnected && Time.unscaledTime >= _nextSend)
             {
                 _nextSend = Time.unscaledTime + SendInterval;
-                if (_local.TryGetState(out var s)) _session.SendState(s);
+                if (_local.TryGetState(out var s)) { _passenger.Decorate(ref s); _session.SendState(s); }
             }
 
             _remotes.Update();
@@ -219,6 +223,7 @@ namespace PrecinctMP
             {
                 _sharedView.DrawSuspectLabels();
                 _clientActions.DrawPrompt();
+                DrawPassengerPrompt();
                 _radio.Draw(_keys);
                 _sharedView.DrawHud(Screen.width - 350, 10);
             }
@@ -238,7 +243,7 @@ namespace PrecinctMP
 
             string traffic = TrafficStatus();
             int extra = (_world.Status.Length > 0 ? 1 : 0) + (traffic.Length > 0 ? 1 : 0);
-            GUI.Box(new Rect(10, 10, 330, 70 + (_feed.Count + extra) * 18), "PrecinctMP 0.6.5");
+            GUI.Box(new Rect(10, 10, 330, 70 + (_feed.Count + extra) * 18), "PrecinctMP 0.7.0");
             GUI.Label(new Rect(20, 32, 310, 20), $"Réseau : {status}");
             GUI.Label(new Rect(20, 50, 310, 20), $"Local : {player} — {_remotes.Count} autre(s) joueur(s)");
             int line = 0;
@@ -248,6 +253,16 @@ namespace PrecinctMP
                 GUI.Label(new Rect(20, 72 + line++ * 18, 310, 20), "Trafic : " + traffic);
             for (int i = 0; i < _feed.Count; i++)
                 GUI.Label(new Rect(20, 72 + line++ * 18, 310, 20), _feed[i]);
+        }
+
+        public override void OnLateUpdate() => _passenger.LateUpdate();
+
+        private void DrawPassengerPrompt()
+        {
+            if (_passenger.Prompt.Length == 0) return;
+            float w = 460f;
+            GUI.Box(new Rect((Screen.width - w) / 2f, Screen.height - 160f, w, 30f), "");
+            GUI.Label(new Rect((Screen.width - w) / 2f + 12f, Screen.height - 155f, w - 24f, 22f), _passenger.Prompt);
         }
 
         private string TrafficStatus()
@@ -261,6 +276,7 @@ namespace PrecinctMP
 
         public override void OnApplicationQuit()
         {
+            _passenger.Clear(Feed);
             _clientTraffic.Clear();
             BackgroundRunner.Update(false);
             _joinDialog.Close();

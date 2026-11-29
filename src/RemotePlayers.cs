@@ -42,6 +42,21 @@ namespace PrecinctMP
 
         public int Count => _remotes.Count;
 
+        /// <summary>Joueurs distants actuellement au volant : id, nom, voiture affichée.</summary>
+        public IEnumerable<(byte id, string name, Transform car)> Drivers()
+        {
+            foreach (var r in _remotes.Values)
+                if (r.HasState && r.Last.InVehicle && r.Car != null && r.Car.activeInHierarchy)
+                    yield return (r.Id, r.Name, r.Car.transform);
+        }
+
+        /// <summary>Voiture affichée d'un joueur distant, s'il conduit.</summary>
+        public Transform DriverCar(byte id)
+        {
+            if (_remotes.TryGetValue(id, out var r) && r.HasState && r.Last.InVehicle && r.Car != null) return r.Car.transform;
+            return null;
+        }
+
         /// <summary>Dernière position connue d'un joueur distant (à pied ou en voiture).</summary>
         public bool TryGetPosition(byte id, out Vector3 pos)
         {
@@ -115,6 +130,16 @@ namespace PrecinctMP
                 float age = Mathf.Min(Time.time - r.LastTime, 0.25f);
 
                 if (r.Model == null) TryCreateModel(r);
+
+                // Passager de la voiture d'un autre joueur : on ne l'affiche pas (il est dans la voiture)
+                if (s.Passenger)
+                {
+                    r.Car.SetActive(false);
+                    r.Capsule.SetActive(false);
+                    if (r.Model != null) r.Model.SetActive(false);
+                    PlaceBody(r, s.Pos, s.Rot);
+                    continue;
+                }
 
                 r.Car.SetActive(s.InVehicle);
                 if (r.Model != null) { r.Model.SetActive(!s.InVehicle); r.Capsule.SetActive(false); }
@@ -234,7 +259,7 @@ namespace PrecinctMP
             if (cam == null) return;
             foreach (var r in _remotes.Values)
             {
-                if (!r.HasState) continue;
+                if (!r.HasState || r.Last.Passenger) continue;
                 GetBody(r, out var root, out _);
                 var anchor = r.Last.InVehicle ? r.Car.transform.position : root;
                 Vector3 sp = cam.WorldToScreenPoint(anchor + Vector3.up * 2.2f);
