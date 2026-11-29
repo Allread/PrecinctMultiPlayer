@@ -2,7 +2,7 @@
 
 Mod multijoueur expérimental et non officiel pour *The Precinct*.
 
-> Le projet est en développement. Les DLL de la v0.8.3 sont disponibles dans le dossier `mod_dll`, mais cette version reste expérimentale.
+> Le projet est en développement. Les DLL de la v0.8.4 sont disponibles dans le dossier `mod_dll`, mais cette version reste expérimentale.
 
 ## Présentation
 
@@ -12,7 +12,7 @@ Le mod ne synchronise pas une partie complète. Chaque joueur conserve sa propre
 
 ## État actuel
 
-Version disponible : **v0.8.3**
+Version disponible : **v0.8.4**
 
 - Communication réseau UDP avec hôte et clients.
 - Modèles réels du jeu pour les véhicules distants, avec leur type et leur livrée.
@@ -41,6 +41,8 @@ Version disponible : **v0.8.3**
 - Le pseudo Steam est utilisé automatiquement si aucun pseudo personnalisé n'est défini.
 - La garde-robe permet de choisir la tenue, le couvre-chef et les lunettes visibles par les autres joueurs.
 - L'aperçu de la garde-robe est appliqué en direct et le choix peut être validé ou annulé.
+- Les incidents partagés peuvent placer un waypoint GPS sur la carte et la mini-carte du client.
+- Le waypoint posé par le mod est retiré proprement lorsque l'incident disparaît, sans supprimer celui choisi manuellement par le joueur.
 
 Les suspects affichés côté client sont des copies visuelles sans collision. Les actions sont toutefois exécutées par l'hôte sur ses vrais personnages, puis le résultat est renvoyé au client.
 
@@ -97,9 +99,9 @@ Ou modifier la valeur correspondante dans `PrecinctMP.csproj`.
 
 ## Compiler
 
-La v0.8.3 modifie le format réseau et ajoute de nouvelles références dans `PrecinctMP.csproj`. L'hôte et tous les clients doivent utiliser exactement la même version.
+La v0.8.4 modifie le format réseau et ajoute de nouvelles références dans `PrecinctMP.csproj`. L'hôte et tous les clients doivent utiliser exactement la même version.
 
-1. Remplace l'ensemble du projet par les fichiers de la v0.8.3, y compris `PrecinctMP.csproj`.
+1. Remplace l'ensemble du projet par les fichiers de la v0.8.4, y compris `PrecinctMP.csproj`.
 2. Supprime les dossiers `bin` et `obj` afin d'éviter de conserver une ancienne configuration ou des anciennes références.
 3. Lance le jeu une fois avec MelonLoader.
 4. Vérifie que `MelonLoader\Il2CppAssemblies\` contient des DLL.
@@ -231,6 +233,8 @@ Vehicle Theft — 320 m — 0/2 suspects [HÔTE]
 ```
 
 Un marqueur `▼` est affiché au-dessus de chaque lieu d'incident. La mention `[HÔTE]` indique l'appel accepté par l'hôte.
+
+Le mod place également l'incident sélectionné comme waypoint GPS sur la carte et la mini-carte du client. Le waypoint est déplacé lorsque la position de l'incident change et est retiré lorsque l'incident disparaît. Si le joueur remplace ce point par un waypoint manuel, le mod ne le supprime pas.
 
 À la déconnexion, la génération locale des crimes et des appels radio est réactivée.
 
@@ -376,6 +380,7 @@ src/
 	Appearance.cs     Lecture et application de l'apparence du joueur
   PlayerName.cs     Gestion du pseudo personnalisé ou Steam
   WardrobeDialog.cs Fenêtre F5 de garde-robe
+	GameMap.cs        Waypoint GPS des incidents partagés
   BackgroundRunner.cs Maintien du jeu actif en arrière-plan
 	BackupProtocol.cs Format des appels et réponses radio
   BackupRadio.cs   Gestion des appels de renfort entre joueurs
@@ -408,7 +413,8 @@ mod_dll/
 | 0.4.1 | Personnalisation des touches des actions avec F6 | ✅ Écrit, à compiler et tester |
 | 0.6.5 | Appels radio et trafic partagé autour des joueurs | ✅ Écrit |
 | 0.7.0 | Mode passager et jeu actif en arrière-plan | ✅ Écrit |
-| 0.8.3 | Pseudo Steam et garde-robe synchronisée avec l'apparence du joueur | ✅ Écrit, à compiler et tester |
+| 0.8.3 | Pseudo Steam et garde-robe synchronisée avec l'apparence du joueur | ✅ Écrit |
+| 0.8.4 | Waypoint GPS des incidents partagés sur la carte du client | ✅ Écrit, à compiler et tester |
 | 3.1 | Synchronisation avancée des gyrophares, sirènes et collisions | ⏳ Prévu |
 | 4.0 | Progression complète des incidents et du monde partagé | ⏳ Prévu |
 | Plus tard | Trafic, PNJ, heure et météo synchronisés | ⏳ Prévu |
@@ -428,6 +434,7 @@ mod_dll/
 - Le trafic partagé est limité à une zone autour de l'hôte et du client ; chacun retrouve son trafic local hors de cette zone.
 - Les appels radio sont des demandes réseau et ne créent pas encore de renforts contrôlés par l'intelligence artificielle du jeu.
 - Le mode passager utilise une copie visuelle de la voiture distante : il ne crée pas de véritable siège ou de porte réseau dans le jeu.
+- Le waypoint d'incident utilise le système de carte du jeu et n'est posé que côté client.
 - Le comportement en arrière-plan dépend des méthodes de pause et de focus exposées par la version du jeu.
 - Les noms des crimes sont affichés en anglais jusqu'à l'ajout d'une table de traduction basée sur les noms réellement utilisés par le jeu.
 - Au lancement, le log doit indiquer `Blocage des crimes client : 7/7 patchs posés`. Un nombre inférieur à 7 indique qu'il faut fournir `MelonLoader\Latest.log`.
