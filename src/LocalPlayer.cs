@@ -77,7 +77,7 @@ namespace PrecinctMP
                 if (_animSync != null && a == _animSync.Animator) return; // toujours le même : rien à refaire
                 _animSync = a != null ? new AnimatorSync(a) : null;
                 if (_animSync != null)
-                    MelonLoader.MelonLogger.Msg($"[MP] Animator du joueur : {a.name} ({_animSync.ParamCount} paramètres, {a.layerCount} calques)");
+                    MelonLoader.MelonLogger.Msg($"[MP] Player animator: {a.name} ({_animSync.ParamCount} parameters, {a.layerCount} layers)");
             }
             catch (System.Exception e)
             {
@@ -85,7 +85,7 @@ namespace PrecinctMP
                 if (!_animWarned)
                 {
                     _animWarned = true; // une seule fois (avant : toutes les 2 s)
-                    MelonLoader.MelonLogger.Warning("[MP] Animator du joueur illisible : " + e.Message);
+                    MelonLoader.MelonLogger.Warning("[MP] Player animator unreadable: " + e.Message);
                 }
             }
         }

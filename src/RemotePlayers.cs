@@ -110,7 +110,7 @@ namespace PrecinctMP
 
         public void OnState(PlayerState s)
         {
-            if (!_remotes.TryGetValue(s.Id, out var r)) { Add(s.Id, "Joueur " + s.Id); r = _remotes[s.Id]; }
+            if (!_remotes.TryGetValue(s.Id, out var r)) { Add(s.Id, L.T("Joueur ", "Player ") + s.Id); r = _remotes[s.Id]; }
             if (r.HasState && s.Seq <= r.Last.Seq) return; // paquet en retard
             if (s.InVehicle && (s.VehicleType != r.CarType || s.Livery != r.CarLivery || (s.VehPrefab ?? "") != (r.CarPrefab ?? "")))
                 RebuildCar(r, s);
@@ -225,7 +225,7 @@ namespace PrecinctMP
             _modelOffsetPos = Quaternion.Inverse(_templateRoot.rotation) * (animT.position - _templateRoot.position);
             _modelOffsetRot = Quaternion.Inverse(_templateRoot.rotation) * animT.rotation;
             r.ModelLook = look;
-            if (look.Clothes != 0) MelonLoader.MelonLogger.Msg($"[MP] Tenue de {r.Name} : {look}");
+            if (look.Clothes != 0) MelonLoader.MelonLogger.Msg($"[MP] Outfit of {r.Name}: {look}");
 
             var anim = model.GetComponent<Animator>();
             if (anim == null) { Object.Destroy(model); return; }
@@ -323,7 +323,7 @@ namespace PrecinctMP
                 Vector3 sp = cam.WorldToScreenPoint(anchor + Vector3.up * 2.2f);
                 if (sp.z <= 0f) continue;
                 var rect = new Rect(sp.x - 80f, Screen.height - sp.y - 12f, 160f, 24f);
-                string siren = r.Last.InVehicle && r.Last.Siren != 0 ? "  [GYRO]" : "";
+                string siren = r.Last.InVehicle && r.Last.Siren != 0 ? L.T("  [GYRO]", "  [SIREN]") : "";
                 GUI.Label(rect, $"{r.Name}  ({Vector3.Distance(cam.transform.position, anchor):0} m){siren}");
             }
         }

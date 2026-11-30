@@ -55,7 +55,7 @@ namespace PrecinctMP
             {
                 if (_playingWarned) return;
                 _playingWarned = true;
-                MelonLogger.Warning("[MP] Impossible de couper les commandes Rewired pendant la saisie : " + (e.InnerException ?? e).Message);
+                MelonLogger.Warning("[MP] Cannot pause Rewired controls while typing: " + (e.InnerException ?? e).Message);
             }
         }
 
@@ -68,7 +68,7 @@ namespace PrecinctMP
                 var reInput = AppDomain.CurrentDomain.GetAssemblies()
                     .Select(a => { try { return a.GetType("Il2CppRewired.ReInput"); } catch { return null; } })
                     .FirstOrDefault(t => t != null);
-                if (reInput == null) { MelonLogger.Warning("[MP] Rewired introuvable : touche de secours du mod utilisée."); return; }
+                if (reInput == null) { MelonLogger.Warning("[MP] Rewired not found: using the mod backup key."); return; }
 
                 // Joueur 1
                 var players = reInput.GetProperty("players", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
@@ -79,7 +79,7 @@ namespace PrecinctMP
                 // Liste des actions : on parcourt les ids
                 var mapping = reInput.GetProperty("mapping", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
                 var getAction = mapping?.GetType().GetMethod("GetAction", new[] { typeof(int) });
-                if (getAction == null || _getButtonDown == null) { MelonLogger.Warning("[MP] API Rewired inattendue : touche de secours du mod utilisée."); return; }
+                if (getAction == null || _getButtonDown == null) { MelonLogger.Warning("[MP] Unexpected Rewired API: using the mod backup key."); return; }
 
                 var names = new System.Collections.Generic.List<string>();
                 int best = -1, bestScore = 0;
@@ -95,20 +95,20 @@ namespace PrecinctMP
                     int score = Score(name);
                     if (score > bestScore) { bestScore = score; best = id; bestName = name; }
                 }
-                MelonLogger.Msg($"[MP] Actions du jeu (Rewired) : {string.Join(", ", names)}");
+                MelonLogger.Msg($"[MP] Game actions (Rewired): {string.Join(", ", names)}");
 
                 if (best >= 0)
                 {
                     EnterVehicleAction = best;
                     EnterVehicleName = bestName;
                     EnterVehicleKey = KeyboardKeyFor(best);
-                    MelonLogger.Msg($"[MP] Touche du jeu pour monter dans un véhicule : action « {bestName} » (id {best}){(EnterVehicleKey.Length > 0 ? $", touche {EnterVehicleKey}" : "")}.");
+                    MelonLogger.Msg($"[MP] Game key for passenger mode: action \"{bestName}\" (id {best}){(EnterVehicleKey.Length > 0 ? $", key {EnterVehicleKey}" : "")}.");
                 }
-                else MelonLogger.Warning("[MP] Action « monter dans un véhicule » non trouvée : touche de secours du mod utilisée.");
+                else MelonLogger.Warning("[MP] \"Enter vehicle\" action not found: using the mod backup key.");
             }
             catch (Exception e)
             {
-                MelonLogger.Warning("[MP] Lecture des touches du jeu impossible : " + e.Message);
+                MelonLogger.Warning("[MP] Cannot read game keys: " + e.Message);
             }
         }
 

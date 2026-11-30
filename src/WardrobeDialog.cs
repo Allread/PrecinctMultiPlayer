@@ -13,7 +13,7 @@ namespace PrecinctMP
     {
         protected override float Width => 440f;
         protected override float Height => 250f;
-        protected override string Title => "GARDE-ROBE";
+        protected override string Title => L.T("GARDE-ROBE", "WARDROBE");
 
         // Fenêtre sur la gauche, sans assombrir l'écran : on voit son personnage
         protected override bool DimBackground => false;
@@ -30,7 +30,7 @@ namespace PrecinctMP
 
         public void Open(bool atConnection)
         {
-            _subtitle = atConnection ? "Choisis ta tenue pour la patrouille." : "Les autres joueurs verront ta tenue.";
+            _subtitle = atConnection ? L.T("Choisis ta tenue pour la patrouille.", "Pick your outfit for the patrol.") : L.T("Les autres joueurs verront ta tenue.", "Other players will see your outfit.");
             _changed = false;
             bool ok = Appearance.TryReadLocal(out _original);
             _clothes = ok ? Appearance.AvailableClothes() : new List<byte>(); // personnage introuvable : garde-robe indisponible
@@ -39,7 +39,7 @@ namespace PrecinctMP
             _ci = IndexOf(_clothes, _original.Clothes);
             _hi = IndexOf(_hats, _original.Hat);
             _gi = IndexOf(_glasses, _original.Glasses);
-            MelonLoader.MelonLogger.Msg($"[MP] Garde-robe : {_clothes.Count} tenue(s), {_hats.Count} couvre-chef(s), {_glasses.Count} paire(s) de lunettes ; actuelle : {_original}");
+            MelonLoader.MelonLogger.Msg($"[MP] Wardrobe: {_clothes.Count} outfit(s), {_hats.Count} headwear, {_glasses.Count} glasses; current: {_original}");
             Show();
         }
 
@@ -64,21 +64,21 @@ namespace PrecinctMP
             if (_clothes.Count == 0)
             {
                 GUI.Label(new Rect(x + 20, y + 70, Width - 40, 60),
-                    "Garde-robe indisponible pour l'instant.\nCommence ta patrouille puis réessaie (F5).");
-                if (GUI.Button(new Rect(x + Width - 150, y + Height - 46, 130, 30), "Fermer")) Close();
+                    L.T("Garde-robe indisponible pour l'instant.\nCommence ta patrouille puis réessaie (F5).", "Wardrobe not available yet.\nStart your patrol, then try again (F5)."));
+                if (GUI.Button(new Rect(x + Width - 150, y + Height - 46, 130, 30), L.T("Fermer", "Close"))) Close();
                 return;
             }
 
             float row = y + 62;
-            if (Row(x, row, "Tenue", _clothes, ref _ci, Appearance.ClothesName)) Preview();
+            if (Row(x, row, L.T("Tenue", "Outfit"), _clothes, ref _ci, Appearance.ClothesName)) Preview();
             row += 40;
-            if (_hats.Count > 0 && Row(x, row, "Couvre-chef", _hats, ref _hi, Appearance.HatName)) Preview();
+            if (_hats.Count > 0 && Row(x, row, L.T("Couvre-chef", "Headwear"), _hats, ref _hi, Appearance.HatName)) Preview();
             row += 40;
-            if (_glasses.Count > 0 && Row(x, row, "Lunettes", _glasses, ref _gi, Appearance.GlassesName)) Preview();
+            if (_glasses.Count > 0 && Row(x, row, L.T("Lunettes", "Glasses"), _glasses, ref _gi, Appearance.GlassesName)) Preview();
 
             float by = y + Height - 46;
-            if (GUI.Button(new Rect(x + 20, by, 130, 30), "Valider")) OnSubmit();
-            if (GUI.Button(new Rect(x + Width - 150, by, 130, 30), "Annuler")) { OnCancel(); Close(); }
+            if (GUI.Button(new Rect(x + 20, by, 130, 30), L.T("Valider", "Confirm"))) OnSubmit();
+            if (GUI.Button(new Rect(x + Width - 150, by, 130, 30), L.T("Annuler", "Cancel"))) { OnCancel(); Close(); }
         }
 
         /// <summary>Ligne « libellé  &lt;  valeur  &gt; ». Vrai si la valeur a changé.</summary>

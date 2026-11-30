@@ -68,7 +68,7 @@ namespace PrecinctMP
         {
             if (_warned) return;
             _warned = true;
-            MelonLogger.Warning("[MP] Point sur la carte impossible : " + e.Message);
+            MelonLogger.Warning("[MP] Map waypoint failed: " + e.Message);
         }
     }
 }

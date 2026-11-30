@@ -56,7 +56,7 @@ namespace PrecinctMP
             w.Put((byte)Action);
             w.Put(SuspectId);
             w.Put(Ok);
-            w.Put(Message ?? "", 120);
+            w.Put(Message ?? "", 250);
         }
 
         public static ActionResult Read(NetDataReader r) => new ActionResult
@@ -64,7 +64,7 @@ namespace PrecinctMP
             Action = (SuspectAction)r.GetByte(),
             SuspectId = r.GetUShort(),
             Ok = r.GetBool(),
-            Message = r.GetString(120),
+            Message = r.GetString(250),
         };
     }
 }

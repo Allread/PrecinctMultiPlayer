@@ -28,7 +28,7 @@ namespace PrecinctMP
             // 2. Notification de perte de focus (jeu et menus) -> ignorée
             ok += Patch(harmony, typeof(Il2Cpp.UIManager), "OnApplicationFocus", prefix: nameof(FocusPrefix));
             ok += Patch(harmony, typeof(Il2Cpp.FrontendMenuController), "OnApplicationFocus", prefix: nameof(FocusPrefix));
-            MelonLogger.Msg($"[MP] Jeu en arrière-plan : {ok}/3 patchs posés.");
+            MelonLogger.Msg($"[MP] Background play: {ok}/3 patches applied.");
 #endif
         }
 
@@ -37,7 +37,7 @@ namespace PrecinctMP
             try
             {
                 var target = HarmonyLib.AccessTools.Method(type, method);
-                if (target == null) { MelonLogger.Warning($"[MP] {type.Name}.{method} introuvable."); return 0; }
+                if (target == null) { MelonLogger.Warning($"[MP] {type.Name}.{method} not found."); return 0; }
                 h.Patch(target,
                     prefix: prefix != null ? new HarmonyLib.HarmonyMethod(typeof(BackgroundRunner).GetMethod(prefix)) : null,
                     postfix: postfix != null ? new HarmonyLib.HarmonyMethod(typeof(BackgroundRunner).GetMethod(postfix)) : null);
@@ -45,7 +45,7 @@ namespace PrecinctMP
             }
             catch (Exception e)
             {
-                MelonLogger.Warning($"[MP] Patch {type.Name}.{method} impossible : {e.Message}");
+                MelonLogger.Warning($"[MP] Patch {type.Name}.{method} failed: {e.Message}");
                 return 0;
             }
         }
@@ -80,7 +80,7 @@ namespace PrecinctMP
             if (focused != _lastFocused)
             {
                 _lastFocused = focused;
-                MelonLogger.Msg($"[MP] Focus {(focused ? "retrouvé" : "perdu")} : session={sessionActive}, option={Active}, " +
+                MelonLogger.Msg($"[MP] Focus {(focused ? "gained" : "lost")}: session={sessionActive}, option={Active}, " +
                                 $"runInBackground={Application.runInBackground}, timeScale={Time.timeScale:0.##}{PauseState()}");
             }
 
@@ -96,14 +96,14 @@ namespace PrecinctMP
                     if (Time.unscaledTime - _lastPauseLog > 10f)
                     {
                         _lastPauseLog = Time.unscaledTime;
-                        MelonLogger.Msg("[MP] Pause due à la perte de focus refermée (session en cours).");
+                        MelonLogger.Msg("[MP] Focus-loss pause closed (session running).");
                     }
                 }
                 if (!Application.runInBackground) Application.runInBackground = true; // le jeu l'a peut-être remis
             }
             catch (Exception e)
             {
-                if (!_tickWarned) { _tickWarned = true; MelonLogger.Warning("[MP] Filet anti-pause : " + e.Message); }
+                if (!_tickWarned) { _tickWarned = true; MelonLogger.Warning("[MP] Anti-pause safety net: " + e.Message); }
             }
 #endif
         }
@@ -115,7 +115,7 @@ namespace PrecinctMP
             try
             {
                 if (_ui == null) _ui = UnityEngine.Object.FindObjectOfType<Il2Cpp.UIManager>();
-                if (_ui != null) return $", pauseFocusJeu={_ui.IsPausedBecauseApplicationFocusLost()}, peutPauser={_ui.CanPauseOnApplicationLoseFocus()}";
+                if (_ui != null) return $", gameFocusPause={_ui.IsPausedBecauseApplicationFocusLost()}, canPause={_ui.CanPauseOnApplicationLoseFocus()}";
             }
             catch { }
 #endif
@@ -133,14 +133,14 @@ namespace PrecinctMP
                 {
                     if (!_saved) { _originalRunInBackground = Application.runInBackground; _saved = true; }
                     Application.runInBackground = true;
-                    MelonLogger.Msg("[MP] Le jeu continue de tourner quand sa fenêtre est en arrière-plan.");
+                    MelonLogger.Msg("[MP] The game keeps running when its window is in the background.");
                 }
                 else if (_saved)
                 {
                     Application.runInBackground = _originalRunInBackground;
                 }
             }
-            catch (Exception e) { MelonLogger.Warning("[MP] runInBackground impossible : " + e.Message); }
+            catch (Exception e) { MelonLogger.Warning("[MP] runInBackground failed: " + e.Message); }
         }
     }
 }

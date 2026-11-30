@@ -59,7 +59,7 @@ namespace PrecinctMP
             if (Time.unscaledTime < _nextLookup) return null;
             _nextLookup = Time.unscaledTime + 2f;
             try { _tod = Object.FindObjectOfType<Il2Cpp.TimeOfDayManager>(); }
-            catch (Exception e) { Warn("recherche TimeOfDayManager", e); }
+            catch (Exception e) { Warn("finding TimeOfDayManager", e); }
             return _tod;
         }
 #endif
@@ -80,10 +80,10 @@ namespace PrecinctMP
                 w.Hours = tod.GetTimeInHours();
                 w.Weather = (byte)tod.GetPerceivedWeatherType();
                 w.SpeedMult = tod.GetTimeOfDaySpeedMultiplier();
-                Status = $"monde envoyé : {Clock(w.Hours)}, {WeatherName(w.Weather)}";
+                Status = L.T($"monde envoyé : {Clock(w.Hours)}, {WeatherName(w.Weather)}", $"world sent: {Clock(w.Hours)}, {WeatherName(w.Weather)}");
                 return true;
             }
-            catch (Exception e) { Warn("lecture heure/météo", e); }
+            catch (Exception e) { Warn("reading time/weather", e); }
 #endif
             return false;
         }
@@ -104,7 +104,7 @@ namespace PrecinctMP
                     _origSpeed = tod.GetTimeOfDaySpeedMultiplier();
                     tod.SetStaticWeather(true); // plus de météo aléatoire chez le client
                     _clientLocked = true;
-                    MelonLogger.Msg("[MP] Heure et météo synchronisées sur l'hôte.");
+                    MelonLogger.Msg("[MP] Time and weather synced to the host.");
                 }
 
                 if (Mathf.Abs(w.SpeedMult - _appliedSpeed) > 0.001f)
@@ -125,9 +125,9 @@ namespace PrecinctMP
                     _appliedWeather = w.Weather;
                 }
 
-                Status = $"monde de l'hôte : {Clock(w.Hours)}, {WeatherName(w.Weather)}";
+                Status = L.T($"monde de l'hôte : {Clock(w.Hours)}, {WeatherName(w.Weather)}", $"host world: {Clock(w.Hours)}, {WeatherName(w.Weather)}");
             }
-            catch (Exception e) { Warn("application heure/météo", e); }
+            catch (Exception e) { Warn("applying time/weather", e); }
 #endif
         }
 
@@ -142,7 +142,7 @@ namespace PrecinctMP
                     _tod.SetStaticWeather(false);
                     _tod.SetTimeOfDaySpeedMultiplier(_origSpeed);
                 }
-                catch (Exception e) { Warn("restauration météo", e); }
+                catch (Exception e) { Warn("restoring weather", e); }
             }
 #endif
             _clientLocked = false;
@@ -156,17 +156,17 @@ namespace PrecinctMP
         {
             int h = Mathf.FloorToInt(hours) % 24;
             int m = Mathf.FloorToInt((hours - Mathf.Floor(hours)) * 60f);
-            return $"{h:00}h{m:00}";
+            return L.Fr ? $"{h:00}h{m:00}" : $"{h:00}:{m:00}";
         }
 
         public static string WeatherName(int w) => w switch
         {
-            0 => "beau temps",
-            1 => "pluie légère",
-            2 => "forte pluie",
-            3 => "orage",
-            4 => "brouillard",
-            _ => "météo " + w,
+            0 => L.T("beau temps", "clear"),
+            1 => L.T("pluie légère", "light rain"),
+            2 => L.T("forte pluie", "heavy rain"),
+            3 => L.T("orage", "storm"),
+            4 => L.T("brouillard", "fog"),
+            _ => L.T("météo ", "weather ") + w,
         };
 
 #if IL2CPP
@@ -174,7 +174,7 @@ namespace PrecinctMP
         {
             if (_warned) return;
             _warned = true;
-            MelonLogger.Warning($"[MP] Synchro heure/météo indisponible ({what}) : {e.Message}");
+            MelonLogger.Warning($"[MP] Time/weather sync unavailable ({what}): {e.Message}");
         }
 #endif
     }

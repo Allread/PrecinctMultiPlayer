@@ -36,9 +36,9 @@ namespace PrecinctMP
                 var target = HarmonyLib.AccessTools.Method(typeof(CharacterGunController), nameof(CharacterGunController.Shoot));
                 var post = new HarmonyLib.HarmonyMethod(typeof(ClientActions).GetMethod(nameof(ShootPostfix)));
                 if (target != null) { harmony.Patch(target, postfix: post); _patched++; }
-                MelonLogger.Msg(_patched > 0 ? "[MP] Interception des tirs : OK." : "[MP] Interception des tirs : méthode Shoot introuvable.");
+                MelonLogger.Msg(_patched > 0 ? "[MP] Shot interception: OK." : "[MP] Shot interception: Shoot method not found.");
             }
-            catch (Exception e) { MelonLogger.Warning("[MP] Interception des tirs impossible : " + e.Message); }
+            catch (Exception e) { MelonLogger.Warning("[MP] Shot interception failed: " + e.Message); }
 #endif
         }
 
@@ -95,10 +95,10 @@ namespace PrecinctMP
             bool surrendering = status == 1;
 
             var parts = new List<string>();
-            if (!restrained && !surrendering) parts.Add($"[{keys.Surrender}] Ordre de se rendre");
-            if (close && !restrained) parts.Add($"[{keys.Tackle}] Plaquer");
-            if (close && !restrained) parts.Add($"[{keys.Restrain}] Menotter");
-            if (close && (restrained || surrendering)) parts.Add($"[{keys.Search}] Fouiller");
+            if (!restrained && !surrendering) parts.Add($"[{keys.Surrender}] " + L.T("Ordre de se rendre", "Order to surrender"));
+            if (close && !restrained) parts.Add($"[{keys.Tackle}] " + L.T("Plaquer", "Tackle"));
+            if (close && !restrained) parts.Add($"[{keys.Restrain}] " + L.T("Menotter", "Restrain"));
+            if (close && (restrained || surrendering)) parts.Add($"[{keys.Search}] " + L.T("Fouiller", "Search"));
             _prompt = string.Join("    ", parts);
 
             if (Time.unscaledTime < _nextAction) return;
@@ -124,7 +124,7 @@ namespace PrecinctMP
             if (_prompt.Length == 0) return;
             float w = 560f;
             GUI.Box(new Rect((Screen.width - w) / 2f, Screen.height - 120f, w, 30f), "");
-            GUI.Label(new Rect((Screen.width - w) / 2f + 12f, Screen.height - 115f, w - 24f, 22f), "Suspect (hôte) : " + _prompt);
+            GUI.Label(new Rect((Screen.width - w) / 2f + 12f, Screen.height - 115f, w - 24f, 22f), L.T("Suspect (hôte) : ", "Suspect (host): ") + _prompt);
         }
     }
 
@@ -134,8 +134,10 @@ namespace PrecinctMP
         public string Surrender = "Y", Tackle = "U", Restrain = "I", Search = "O";
         public string Radio = "B", Accept = "N", Refuse = "K", Passenger = "G";
 
-        public static readonly string[] Labels =
-            { "Ordre de se rendre", "Plaquer", "Menotter", "Fouiller", "Radio (appel aux joueurs)", "Accepter un appel", "Refuser un appel", "Passager (si la touche du jeu est introuvable)" };
+        public const int Count = 8;
+        public static string[] Labels => L.Fr
+            ? new[] { "Ordre de se rendre", "Plaquer", "Menotter", "Fouiller", "Radio (appel aux joueurs)", "Accepter un appel", "Refuser un appel", "Passager (en plus d'Interagir)" }
+            : new[] { "Order to surrender", "Tackle", "Restrain", "Search", "Radio (call players)", "Accept a call", "Refuse a call", "Passenger (alongside Interact)" };
         public static readonly string[] Defaults = { "Y", "U", "I", "O", "B", "N", "K", "G" };
 
         public string[] ToArray() => new[] { Surrender, Tackle, Restrain, Search, Radio, Accept, Refuse, Passenger };

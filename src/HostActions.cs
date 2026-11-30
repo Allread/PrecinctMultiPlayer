@@ -41,7 +41,7 @@ namespace PrecinctMP
             try
             {
                 if (!_crimes.TryGetLive(req.SuspectId, out var live))
-                    return Fail(res, "Suspect introuvable chez l'hôte.");
+                    return Fail(res, L.Both("Suspect introuvable chez l'hôte.", "Suspect not found on the host."));
 
                 var npc = live.Character;
                 var npcPos = npc.transform.position;
@@ -51,7 +51,7 @@ namespace PrecinctMP
                 if (cp.HasValue)
                 {
                     float d = Vector3.Distance(cp.Value, npcPos);
-                    if (d > RangeFor(req.Action)) return Fail(res, $"Trop loin du suspect ({d:0} m).");
+                    if (d > RangeFor(req.Action)) return Fail(res, L.Both($"Trop loin du suspect ({d:0} m).", $"Too far from the suspect ({d:0} m)."));
                 }
 
                 var brain = live.Target?.GetAIBrain();
@@ -61,26 +61,26 @@ namespace PrecinctMP
                 switch (req.Action)
                 {
                     case SuspectAction.OrderSurrender:
-                        if (surrender == null) return Fail(res, "Ce suspect ne peut pas se rendre.");
-                        if (surrender.IsSurrendering() || surrender.IsRestrained()) return Ok(res, "Le suspect se rend déjà.");
+                        if (surrender == null) return Fail(res, L.Both("Ce suspect ne peut pas se rendre.", "This suspect cannot surrender."));
+                        if (surrender.IsSurrendering() || surrender.IsRestrained()) return Ok(res, L.Both("Le suspect se rend déjà.", "The suspect is already surrendering."));
                         return surrender.SurrenderIfStateAllows()
-                            ? Ok(res, "Le suspect lève les mains.")
-                            : Fail(res, "Le suspect refuse de se rendre.");
+                            ? Ok(res, L.Both("Le suspect lève les mains.", "The suspect raises their hands."))
+                            : Fail(res, L.Both("Le suspect refuse de se rendre.", "The suspect refuses to surrender."));
 
                     case SuspectAction.Tackle:
                     {
                         var dmg = MakeDamage(host, npc, 5f, req.Dir, npcPos + Vector3.up, ragdoll: true);
                         npc.OnReceiveMeleeAttack(dmg, host, false);
-                        return Ok(res, "Suspect plaqué au sol.");
+                        return Ok(res, L.Both("Suspect plaqué au sol.", "Suspect tackled."));
                     }
 
                     case SuspectAction.Restrain:
                     {
-                        if (surrender == null) return Fail(res, "Impossible de menotter ce suspect.");
-                        if (surrender.IsRestrained()) return Ok(res, "Le suspect est déjà menotté.");
+                        if (surrender == null) return Fail(res, L.Both("Impossible de menotter ce suspect.", "This suspect cannot be restrained."));
+                        if (surrender.IsRestrained()) return Ok(res, L.Both("Le suspect est déjà menotté.", "The suspect is already restrained."));
                         bool down = !npc.IsInValidSurrenderPosition() || brain.IsSurrenderingOrIncapacitated();
                         if (!surrender.IsSurrendering() && !down && !surrender.CanBeArrestedInCurrentState(false))
-                            return Fail(res, "Le suspect doit se rendre ou être à terre.");
+                            return Fail(res, L.Both("Le suspect doit se rendre ou être à terre.", "The suspect must surrender or be down first."));
 
                         surrender.SetRestrained(true, host, false, false, false, false);
                         surrender.AddHandcuffs(false);
@@ -88,20 +88,21 @@ namespace PrecinctMP
                             && live.Target.GetStatus() != ObjectiveTarget.Status.Restrained
                             && live.Target.GetStatus() != ObjectiveTarget.Status.Arrested)
                             live.Tracker.ChangeStatusOfObjectiveTarget(live.Target, ObjectiveTarget.Status.Restrained);
-                        return Ok(res, "Suspect menotté.");
+                        return Ok(res, L.Both("Suspect menotté.", "Suspect restrained."));
                     }
 
                     case SuspectAction.Search:
                     {
                         if (surrender != null && !surrender.IsSurrendering() && !surrender.IsRestrained())
-                            return Fail(res, "Le suspect doit se rendre ou être menotté pour être fouillé.");
+                            return Fail(res, L.Both("Le suspect doit se rendre ou être menotté pour être fouillé.", "The suspect must surrender or be restrained to be searched."));
                         var info = npc.CharacterStopAndSearchInfo();
-                        if (info == null) return Fail(res, "Fouille impossible.");
+                        if (info == null) return Fail(res, L.Both("Fouille impossible.", "Search not possible."));
                         info.SetCarriedOutSearch();
                         bool weapon = info.HasFoundFirearm() || info.DoesCharacterHaveUnlicensedWeapon() || info.DoesCharacterHaveUnlicenseableWeapon();
                         bool illegal = info.DoesCharacterOrVehicleHaveAnyIllegalItem(false);
-                        string found = weapon ? "Arme trouvée !" : illegal ? "Objets illégaux trouvés." : "Rien trouvé.";
-                        return Ok(res, "Fouille : " + found);
+                        return Ok(res, weapon ? L.Both("Fouille : arme trouvée !", "Search: weapon found!")
+                            : illegal ? L.Both("Fouille : objets illégaux trouvés.", "Search: illegal items found.")
+                            : L.Both("Fouille : rien trouvé.", "Search: nothing found."));
                     }
 
                     case SuspectAction.Shoot:
@@ -109,15 +110,15 @@ namespace PrecinctMP
                         float damage = req.Damage > 0f ? req.Damage : 35f;
                         var dmg = MakeDamage(host, npc, damage, req.Dir, req.HitPos, ragdoll: false);
                         npc.OnReceiveProjectileAttack(dmg, host, false);
-                        return Ok(res, "Touché.");
+                        return Ok(res, L.Both("Touché.", "Hit."));
                     }
                 }
-                return Fail(res, "Action inconnue.");
+                return Fail(res, L.Both("Action inconnue.", "Unknown action."));
             }
             catch (Exception e)
             {
-                MelonLogger.Warning($"[MP] Action {req.Action} sur suspect {req.SuspectId} impossible : {e.Message}");
-                return Fail(res, "Action impossible (voir le log de l'hôte).");
+                MelonLogger.Warning($"[MP] Action {req.Action} on suspect {req.SuspectId} failed: {e.Message}");
+                return Fail(res, L.Both("Action impossible (voir le log de l'hôte).", "Action failed (see the host log)."));
             }
         }
 

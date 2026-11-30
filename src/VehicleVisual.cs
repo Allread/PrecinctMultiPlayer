@@ -30,7 +30,7 @@ namespace PrecinctMP
             {
                 // Modèle de référence vide (carrosserie assemblée au moment du spawn) :
                 // on préfère garder la boîte de repli, au moins elle est visible.
-                MelonLogger.Warning($"[MP] Copie sans carrosserie pour « {prefabName} » (type {vehicleType}) : boîte affichée.");
+                MelonLogger.Warning($"[MP] Copy without body for \"{prefabName}\" (type {vehicleType}): showing a box.");
                 Object.Destroy(clone);
                 return null;
             }
@@ -102,7 +102,7 @@ namespace PrecinctMP
             }
             catch { }
             string colors = "";
-            try { colors = UpdaterColorsOf(vc.gameObject); } catch (Exception e) { WarnOnce("lecture des couleurs", e); }
+            try { colors = UpdaterColorsOf(vc.gameObject); } catch (Exception e) { WarnOnce("reading colors", e); }
 
             string paint = colors.Length > 0 ? (variants.Length > 0 ? variants + "|" + colors : colors) : variants;
             _paintCache[vc.Pointer] = (paint, now);
@@ -169,11 +169,11 @@ namespace PrecinctMP
                     var ids = new int[list.Count];
                     for (int i = 0; i < list.Count; i++) ids[i] = list[i] != null ? list[i]._shaderPropertyID : 0;
                     _shaderIds = ids;
-                    MelonLogger.Msg($"[MP] Peinture : {ids.Length} propriété(s) de couleur repérées sur {CleanName(u.gameObject.name)}");
+                    MelonLogger.Msg($"[MP] Paint: {ids.Length} color propertie(s) found on {CleanName(u.gameObject.name)}");
                     break;
                 }
             }
-            catch (Exception e) { WarnOnce("propriétés de peinture", e); }
+            catch (Exception e) { WarnOnce("paint properties", e); }
             return _shaderIds;
         }
 
@@ -226,7 +226,7 @@ namespace PrecinctMP
         private static readonly HashSet<string> _warnedOnce = new HashSet<string>();
         private static void WarnOnce(string what, Exception e)
         {
-            if (_warnedOnce.Add(what)) MelonLogger.Warning($"[MP] Peinture ({what}) : {e.Message}");
+            if (_warnedOnce.Add(what)) MelonLogger.Warning($"[MP] Paint ({what}): {e.Message}");
         }
 #endif
 
@@ -258,7 +258,7 @@ namespace PrecinctMP
                         else if (!rms.DoMaterialSwapToColourWithID(variants)) { rms.Setup(); rms.DoMaterialSwapToColourWithID(variants); }
                     }
                 }
-                catch (Exception e) { WarnOnce("variantes", e); }
+                catch (Exception e) { WarnOnce("variants", e); }
             }
 
             // 2) Couleurs réelles : appliquées en dernier, elles priment
@@ -269,9 +269,9 @@ namespace PrecinctMP
                     if (colors[0] != '%') return true; // ancien format (v0.8.5) : ignoré
                     int n = ApplyUpdaterColors(car, colors);
                     if (n < 0) return false; // pas encore de voiture de référence : on réessaiera
-                    if (_paintLogs < 5) { _paintLogs++; MelonLogger.Msg($"[MP] Peinture appliquée : {CleanName(car.name)} ({n} rendu(s)) {paintId}"); }
+                    if (_paintLogs < 5) { _paintLogs++; MelonLogger.Msg($"[MP] Paint applied: {CleanName(car.name)} ({n} renderer(s)) {paintId}"); }
                 }
-                catch (Exception e) { WarnOnce("couleurs", e); }
+                catch (Exception e) { WarnOnce("colors", e); }
             }
             return true;
 #else
@@ -331,7 +331,7 @@ namespace PrecinctMP
                 if (_byName.TryGetValue(key, out go) && go != null) return go;
             }
 
-            if (_missing.Add(key)) MelonLogger.Warning($"[MP] Modèle de véhicule introuvable par son nom : « {key} ».");
+            if (_missing.Add(key)) MelonLogger.Warning($"[MP] Vehicle model not found by name: \"{key}\".");
             return null;
         }
 
@@ -350,9 +350,9 @@ namespace PrecinctMP
                     if (n.Length == 0) continue;
                     if (!_byName.TryGetValue(n, out var cur) || cur == null) _byName[n] = g;
                 }
-                if (_byName.Count != before) MelonLogger.Msg($"[MP] Modèles de véhicules indexés : {_byName.Count}.");
+                if (_byName.Count != before) MelonLogger.Msg($"[MP] Vehicle models indexed: {_byName.Count}.");
             }
-            catch (Exception e) { MelonLogger.Warning("[MP] Index des véhicules impossible : " + e.Message); }
+            catch (Exception e) { MelonLogger.Warning("[MP] Vehicle index failed: " + e.Message); }
         }
 #endif
     }

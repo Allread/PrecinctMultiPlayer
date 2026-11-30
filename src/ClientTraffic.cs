@@ -149,7 +149,7 @@ namespace PrecinctMP
                     {
                         spawning.SetDisableSpawning(true);
                         _spawnDisabledByUs = true;
-                        MelonLogger.Msg("[MP] Zone commune : trafic local coupé, trafic de l'hôte affiché.");
+                        MelonLogger.Msg("[MP] Shared zone: local traffic off, showing host traffic.");
                     }
                     if (now >= _nextDespawn)
                     {
@@ -162,12 +162,12 @@ namespace PrecinctMP
                 {
                     spawning.SetDisableSpawning(false);
                     _spawnDisabledByUs = false;
-                    MelonLogger.Msg("[MP] Fin de zone commune : trafic local rétabli.");
+                    MelonLogger.Msg("[MP] Left shared zone: local traffic restored.");
                 }
             }
             catch (Exception e)
             {
-                if (!_zoneWarned) { _zoneWarned = true; MelonLogger.Warning("[MP] Zone de trafic : " + e.Message); }
+                if (!_zoneWarned) { _zoneWarned = true; MelonLogger.Warning("[MP] Traffic zone: " + e.Message); }
             }
 #endif
         }
@@ -249,7 +249,7 @@ namespace PrecinctMP
                 }
                 AddKinematicBody(go, useExistingCollider: true);
             }
-            catch (Exception e) { MelonLogger.Warning("[MP] Collision du trafic impossible : " + e.Message); }
+            catch (Exception e) { MelonLogger.Warning("[MP] Traffic collision failed: " + e.Message); }
         }
 
         private static void AddKinematicBody(GameObject go, bool useExistingCollider)

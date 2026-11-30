@@ -66,7 +66,7 @@ namespace PrecinctMP
 
             if (!Find()) return;
             try { Capture(now >= _nextIncidents); }
-            catch (Exception e) { Warn("lecture des crimes", e); return; }
+            catch (Exception e) { Warn("reading crimes", e); return; }
 
             if (now >= _nextIncidents)
             {
@@ -92,7 +92,7 @@ namespace PrecinctMP
             if (Time.unscaledTime < _nextLookup) return false;
             _nextLookup = Time.unscaledTime + 2f;
             try { _crimes = Object.FindObjectOfType<AmbientCrimeManager>(); }
-            catch (Exception e) { Warn("recherche AmbientCrimeManager", e); }
+            catch (Exception e) { Warn("finding AmbientCrimeManager", e); }
             return _crimes != null;
         }
 
@@ -280,7 +280,7 @@ namespace PrecinctMP
         {
             if (_warned) return;
             _warned = true;
-            MelonLogger.Warning($"[MP] Partage des crimes indisponible ({what}) : {e.Message}");
+            MelonLogger.Warning($"[MP] Crime sharing unavailable ({what}): {e.Message}");
         }
     }
 }

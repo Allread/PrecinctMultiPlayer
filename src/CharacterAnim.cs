@@ -77,7 +77,7 @@ namespace PrecinctMP
                 if (!_paramWarned)
                 {
                     _paramWarned = true;
-                    MelonLoader.MelonLogger.Msg($"[MP] Liste des paramètres d'animation illisible ({e.Message}) : synchro des états + {hashes.Count} paramètre(s) de déplacement connus.");
+                    MelonLoader.MelonLogger.Msg($"[MP] Animation parameter list unreadable ({e.Message}): syncing states + {hashes.Count} known movement parameter(s).");
                 }
             }
             _hashes = hashes.ToArray();
@@ -106,7 +106,7 @@ namespace PrecinctMP
                 _valuesLogged = true;
                 var txt = new System.Text.StringBuilder();
                 for (int i = 0; i < _hashes.Length; i++) txt.Append(v[i].ToString("0.00")).Append(' ');
-                MelonLoader.MelonLogger.Msg("[MP] Paramètres de déplacement lus : " + txt);
+                MelonLoader.MelonLogger.Msg("[MP] Movement parameters read: " + txt);
             }
             return v;
         }

@@ -102,7 +102,7 @@ namespace PrecinctMP
                     z.WasActive = active;
                 }
             }
-            catch (Exception e) { Warn("partage du trafic", e); }
+            catch (Exception e) { Warn("traffic sharing", e); }
         }
 
         public void Reset()
@@ -122,7 +122,7 @@ namespace PrecinctMP
             foreach (var c in any.GetComponentsInChildren<Collider>(true))
                 if (c != null && !c.isTrigger) mask |= 1 << c.gameObject.layer;
             _vehicleMask = mask != 0 ? mask : ~0;
-            MelonLogger.Msg($"[MP] Trafic partagé : masque des véhicules = 0x{_vehicleMask:X}");
+            MelonLogger.Msg($"[MP] Shared traffic: vehicle mask = 0x{_vehicleMask:X}");
         }
 
         /// <summary>Liste les voitures autour du client (une fois par seconde).</summary>
@@ -240,7 +240,7 @@ namespace PrecinctMP
         {
             if (_warned) return;
             _warned = true;
-            MelonLogger.Warning($"[MP] Trafic partagé indisponible ({what}) : {e.Message}");
+            MelonLogger.Warning($"[MP] Shared traffic unavailable ({what}): {e.Message}");
         }
     }
 }

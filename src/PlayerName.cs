@@ -36,9 +36,9 @@ namespace PrecinctMP
             _nextTry = Time.unscaledTime + 10f;
 
             string n = Clean(ViaSteamworksNet() ?? ViaNative());
-            if (n.Length == 0) { MelonLogger.Msg("[MP] Pseudo Steam illisible pour l'instant."); return null; }
+            if (n.Length == 0) { MelonLogger.Msg("[MP] Steam name not readable yet."); return null; }
             _steam = n;
-            MelonLogger.Msg($"[MP] Pseudo Steam : {n}");
+            MelonLogger.Msg($"[MP] Steam name: {n}");
             return _steam;
         }
 
@@ -104,7 +104,7 @@ namespace PrecinctMP
         /// <summary>Dessine le champ et le bouton « Steam ». Renvoie le texte saisi.</summary>
         public static string Draw(float x, float y, float width, string value)
         {
-            GUI.Label(new Rect(x, y, 80, 22), "Pseudo");
+            GUI.Label(new Rect(x, y, 80, 22), L.T("Pseudo", "Name"));
             value = GUI.TextField(new Rect(x + 90, y, width - 180, 22), value ?? "", PlayerName.MaxLength);
             string steam = PlayerName.Steam();
             GUI.enabled = steam != null;

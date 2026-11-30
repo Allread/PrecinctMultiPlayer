@@ -7,7 +7,7 @@ namespace PrecinctMP
     {
         protected override float Width => 360f;
         protected override float Height => 222f;
-        protected override string Title => "REJOINDRE UNE SESSION";
+        protected override string Title => L.T("REJOINDRE UNE SESSION", "JOIN A SESSION");
 
         private string _ip = "", _port = "", _error = "", _name = "";
 
@@ -25,7 +25,7 @@ namespace PrecinctMP
 
         protected override void DrawContent(float x, float y)
         {
-            GUI.Label(new Rect(x + 20, y + 40, 80, 22), "Adresse IP");
+            GUI.Label(new Rect(x + 20, y + 40, 80, 22), L.T("Adresse IP", "IP address"));
             GUI.SetNextControlName("mp_ip");
             _ip = GUI.TextField(new Rect(x + 110, y + 40, Width - 130, 22), _ip, 64);
 
@@ -35,10 +35,10 @@ namespace PrecinctMP
             _name = NameField.Draw(x + 20, y + 104, Width - 40, _name);
 
             if (_error.Length > 0)
-                GUI.Label(new Rect(x + 20, y + 134, Width - 40, 22), "Erreur : " + _error);
+                GUI.Label(new Rect(x + 20, y + 134, Width - 40, 22), L.T("Erreur : ", "Error: ") + _error);
 
-            if (GUI.Button(new Rect(x + 20, y + Height - 46, 150, 30), "Rejoindre")) OnSubmit();
-            if (GUI.Button(new Rect(x + Width - 170, y + Height - 46, 150, 30), "Annuler")) Close();
+            if (GUI.Button(new Rect(x + 20, y + Height - 46, 150, 30), L.T("Rejoindre", "Join"))) OnSubmit();
+            if (GUI.Button(new Rect(x + Width - 170, y + Height - 46, 150, 30), L.T("Annuler", "Cancel"))) Close();
 
             if (FocusPending) { GUI.FocusControl("mp_ip"); FocusPending = false; }
         }
@@ -46,10 +46,10 @@ namespace PrecinctMP
         protected override void OnSubmit()
         {
             string ip = (_ip ?? "").Trim();
-            if (ip.Length == 0) { _error = "Indique l'adresse IP de l'hôte."; return; }
-            if (!PortField.TryParse(_port, out int port)) { _error = "Port invalide (1 à 65535)."; return; }
+            if (ip.Length == 0) { _error = L.T("Indique l'adresse IP de l'hôte.", "Enter the host IP address."); return; }
+            if (!PortField.TryParse(_port, out int port)) { _error = L.T("Port invalide (1 à 65535).", "Invalid port (1 to 65535)."); return; }
             string name = PlayerName.Clean(_name);
-            if (name.Length == 0) { _error = "Choisis un pseudo (ou clique sur Steam)."; return; }
+            if (name.Length == 0) { _error = L.T("Choisis un pseudo (ou clique sur Steam).", "Pick a name (or click Steam)."); return; }
             Close();
             OnJoin?.Invoke(ip, port, name);
         }

@@ -46,10 +46,10 @@ namespace PrecinctMP
 
         public static string KindName(BackupKind k) => k switch
         {
-            BackupKind.Pursuit => "EN POURSUITE",
-            BackupKind.ShotsFired => "COUPS DE FEU",
-            BackupKind.OfficerDown => "OFFICIER À TERRE",
-            _ => "RENFORT DEMANDÉ",
+            BackupKind.Pursuit => L.T("EN POURSUITE", "IN PURSUIT"),
+            BackupKind.ShotsFired => L.T("COUPS DE FEU", "SHOTS FIRED"),
+            BackupKind.OfficerDown => L.T("OFFICIER À TERRE", "OFFICER DOWN"),
+            _ => L.T("RENFORT DEMANDÉ", "BACKUP REQUESTED"),
         };
     }
 

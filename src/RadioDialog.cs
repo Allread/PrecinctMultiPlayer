@@ -11,14 +11,14 @@ namespace PrecinctMP
     {
         protected override float Width => 380f;
         protected override float Height => _activeCall ? 290f : 250f;
-        protected override string Title => "RADIO — APPEL AUX JOUEURS";
+        protected override string Title => L.T("RADIO : APPEL AUX JOUEURS", "RADIO: CALL OTHER PLAYERS");
 
-        private static readonly (BackupKind kind, string label)[] Choices =
+        private static (BackupKind kind, string label)[] Choices => new[]
         {
-            (BackupKind.Backup, "1 — Renfort demandé"),
-            (BackupKind.Pursuit, "2 — En poursuite"),
-            (BackupKind.ShotsFired, "3 — Coups de feu"),
-            (BackupKind.OfficerDown, "4 — Officier à terre"),
+            (BackupKind.Backup, L.T("1. Renfort demandé", "1. Backup requested")),
+            (BackupKind.Pursuit, L.T("2. En poursuite", "2. In pursuit")),
+            (BackupKind.ShotsFired, L.T("3. Coups de feu", "3. Shots fired")),
+            (BackupKind.OfficerDown, L.T("4. Officier à terre", "4. Officer down")),
         };
 
         private bool _activeCall;
@@ -58,14 +58,14 @@ namespace PrecinctMP
             }
             if (_activeCall)
             {
-                if (GUI.Button(new Rect(x + 20, row, Width - 40, 32), "5 — Fin d'alerte (annuler mon appel)"))
+                if (GUI.Button(new Rect(x + 20, row, Width - 40, 32), L.T("5. Fin d'alerte (annuler mon appel)", "5. All clear (cancel my call)")))
                 {
                     Close();
                     OnCancelCall?.Invoke();
                 }
                 row += 40;
             }
-            if (GUI.Button(new Rect(x + Width - 120, y + Height - 40, 100, 26), "Fermer")) Close();
+            if (GUI.Button(new Rect(x + Width - 120, y + Height - 40, 100, 26), L.T("Fermer", "Close"))) Close();
         }
 
         // Entrée = renfort simple (le plus courant)

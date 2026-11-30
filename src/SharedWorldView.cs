@@ -308,7 +308,7 @@ namespace PrecinctMP
                 Vector3 sp = cam.WorldToScreenPoint(c.Pos + Vector3.up * 4f);
                 if (sp.z <= 0f) continue;
                 float d = Vector3.Distance(cam.transform.position, c.Pos);
-                string who = c.HostOnIt ? " [HÔTE]" : "";
+                string who = c.HostOnIt ? L.T(" [HÔTE]", " [HOST]") : "";
                 GUI.Label(new Rect(sp.x - 110f, Screen.height - sp.y - 12f, 220f, 24f), $"▼ {CrimeName(c.CrimeType)} ({d:0} m){who}");
             }
 
@@ -317,14 +317,14 @@ namespace PrecinctMP
             Vector3 me = cam.transform.position;
             sorted.Sort((a, b) => (a.Pos - me).sqrMagnitude.CompareTo((b.Pos - me).sqrMagnitude));
             int lines = Mathf.Min(sorted.Count, 6);
-            GUI.Box(new Rect(x, y, 330, 26 + lines * 18), "APPELS EN COURS (hôte)");
+            GUI.Box(new Rect(x, y, 330, 26 + lines * 18), L.T("APPELS EN COURS (hôte)", "ACTIVE CALLS (host)"));
             for (int i = 0; i < lines; i++)
             {
                 var c = sorted[i];
                 var sb = new StringBuilder();
-                sb.Append(CrimeName(c.CrimeType)).Append(" — ").Append(Vector3.Distance(me, c.Pos).ToString("0")).Append(" m");
-                if (c.Suspects > 0) sb.Append(" — ").Append(c.Resolved).Append('/').Append(c.Suspects).Append(" suspects");
-                if (c.HostOnIt) sb.Append(" [HÔTE]");
+                sb.Append(CrimeName(c.CrimeType)).Append(", ").Append(Vector3.Distance(me, c.Pos).ToString("0")).Append(" m");
+                if (c.Suspects > 0) sb.Append(", ").Append(c.Resolved).Append('/').Append(c.Suspects).Append(L.T(" suspects", " suspects"));
+                if (c.HostOnIt) sb.Append(L.T(" [HÔTE]", " [HOST]"));
                 GUI.Label(new Rect(x + 10, y + 22 + i * 18, 320, 20), sb.ToString());
             }
         }
@@ -365,11 +365,11 @@ namespace PrecinctMP
         public static string StatusName(byte s) => s switch
         {
             0 => "",
-            1 => "(se rend)",
-            2 => "(arrêté)",
-            3 => "(neutralisé)",
-            4 => "(enfui)",
-            5 => "(menotté)",
+            1 => L.T("(se rend)", "(surrendering)"),
+            2 => L.T("(arrêté)", "(arrested)"),
+            3 => L.T("(neutralisé)", "(down)"),
+            4 => L.T("(enfui)", "(escaped)"),
+            5 => L.T("(menotté)", "(restrained)"),
             _ => "",
         };
 

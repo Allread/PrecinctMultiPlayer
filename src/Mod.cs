@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using MelonLoader;
 using UnityEngine;
 
-[assembly: MelonInfo(typeof(PrecinctMP.Mod), "PrecinctMP", "0.8.7", "Anthony")]
+[assembly: MelonInfo(typeof(PrecinctMP.Mod), "PrecinctMP", "0.8.8", "Anthony")]
 [assembly: MelonGame(null, null)] // nom exact du jeu/éditeur à renseigner une fois connu
 
 namespace PrecinctMP
@@ -29,6 +29,7 @@ namespace PrecinctMP
         private MelonPreferences_Entry<int> _port;
         private MelonPreferences_Entry<float> _minVehicleMass, _shotDamage;
         private MelonPreferences_Entry<bool> _runInBackground, _wardrobeOnConnect;
+        private MelonPreferences_Entry<string> _language;
         private MelonPreferences_Entry<string> _keySurrender, _keyTackle, _keyRestrain, _keySearch, _keyRadio, _keyAccept, _keyRefuse, _keyPassenger;
         private readonly PassengerMode _passenger = new PassengerMode();
         private readonly KeyBindings _keys = new KeyBindings();
@@ -62,38 +63,42 @@ namespace PrecinctMP
         public override void OnInitializeMelon()
         {
             var cat = MelonPreferences.CreateCategory("PrecinctMP");
-            _name = cat.CreateEntry("PlayerName", "", "Pseudo affiché aux autres (vide = pseudo Steam). Modifiable dans F8 / F9");
-            _hostIp = cat.CreateEntry("HostIp", "127.0.0.1", "IP de l'hôte (pour F9)");
-            _port = cat.CreateEntry("Port", 7777, "Port UDP");
-            _playerObject = cat.CreateEntry("PlayerObjectName", "", "Nom du GameObject joueur si la détection auto échoue (voir F7)");
-            _minVehicleMass = cat.CreateEntry("MinVehicleMass", 500f, "Masse minimale d'un Rigidbody pour être considéré comme une voiture");
-            _keySurrender = cat.CreateEntry("KeyOrderSurrender", "Y", "Client : ordonner à un suspect de se rendre");
-            _keyTackle = cat.CreateEntry("KeyTackle", "U", "Client : plaquer un suspect");
-            _keyRestrain = cat.CreateEntry("KeyRestrain", "I", "Client : menotter un suspect");
-            _keySearch = cat.CreateEntry("KeySearch", "O", "Client : fouiller un suspect");
-            _shotDamage = cat.CreateEntry("ShotDamage", 35f, "Client : dégâts d'un tir sur un suspect de l'hôte");
+            _name = cat.CreateEntry("PlayerName", "", "Name shown to other players (empty = Steam name). Editable in F8 / F9");
+            _hostIp = cat.CreateEntry("HostIp", "127.0.0.1", "Host IP (for F9)");
+            _port = cat.CreateEntry("Port", 7777, "UDP port");
+            _playerObject = cat.CreateEntry("PlayerObjectName", "", "Player GameObject name if auto-detection fails (see F7)");
+            _minVehicleMass = cat.CreateEntry("MinVehicleMass", 500f, "Minimum Rigidbody mass to count as a car");
+            _keySurrender = cat.CreateEntry("KeyOrderSurrender", "Y", "Client: order a suspect to surrender");
+            _keyTackle = cat.CreateEntry("KeyTackle", "U", "Client: tackle a suspect");
+            _keyRestrain = cat.CreateEntry("KeyRestrain", "I", "Client: restrain a suspect");
+            _keySearch = cat.CreateEntry("KeySearch", "O", "Client: search a suspect");
+            _shotDamage = cat.CreateEntry("ShotDamage", 35f, "Client: damage of a shot on a host suspect");
             _runInBackground = cat.CreateEntry("RunInBackground", true,
-                "Pendant une session : le jeu continue (pas de pause) quand sa fenêtre est en arrière-plan");
-            _keyRadio = cat.CreateEntry("KeyRadio", "B", "Ouvrir la radio (appel aux autres joueurs)");
-            _keyAccept = cat.CreateEntry("KeyAcceptCall", "N", "Accepter un appel radio");
-            _keyRefuse = cat.CreateEntry("KeyRefuseCall", "K", "Refuser un appel radio");
-            _keyPassenger = cat.CreateEntry("KeyPassenger", "G", "Passager : touche de secours, utilisée seulement si la touche Monter du jeu est introuvable");
-            _wardrobeOnConnect = cat.CreateEntry("WardrobeOnConnect", true, "Ouvrir la garde-robe à la connexion (sinon F5)");
+                "During a session: the game keeps running (no pause) when its window is in the background");
+            _keyRadio = cat.CreateEntry("KeyRadio", "B", "Open the radio (call other players)");
+            _keyAccept = cat.CreateEntry("KeyAcceptCall", "N", "Accept a radio call");
+            _keyRefuse = cat.CreateEntry("KeyRefuseCall", "K", "Refuse a radio call");
+            _keyPassenger = cat.CreateEntry("KeyPassenger", "G", "Passenger: backup key, works alongside the game Interact key");
+            _wardrobeOnConnect = cat.CreateEntry("WardrobeOnConnect", true, "Open the wardrobe when a session starts (otherwise F5)");
+            _language = cat.CreateEntry("Language", L.Auto, "Mod language: auto (game language), fr or en. Also in the Options window (F6)");
+            L.Set(_language.Value);
             var keyEntries = new[] { _keySurrender, _keyTackle, _keyRestrain, _keySearch, _keyRadio, _keyAccept, _keyRefuse, _keyPassenger };
             _keys.FromArray(System.Array.ConvertAll(keyEntries, e => e.Value));
 
-            _keysDialog.OnSave = k =>
+            _keysDialog.OnSave = (k, lang) =>
             {
                 for (int i = 0; i < keyEntries.Length; i++) keyEntries[i].Value = k[i];
+                _language.Value = lang;
+                L.Set(lang);
                 _keys.FromArray(k);
                 MelonPreferences.Save();
-                Feed("Touches enregistrées.");
+                Feed(L.T("Options enregistrées.", "Options saved."));
             };
 
             _wardrobeDialog.OnSaved = look =>
             {
                 _local.RefreshLookNow();
-                Feed("Tenue : " + Appearance.ClothesName(look.Clothes));
+                Feed(L.T("Tenue : ", "Outfit: ") + Appearance.ClothesName(look.Clothes));
             };
 
             // Radio entre joueurs
@@ -106,14 +111,14 @@ namespace PrecinctMP
             _radioDialog.OnCancelCall = () => _radio.CancelMyCall();
 
             _session.StateReceived += _remotes.OnState;
-            _session.PlayerJoined += (id, n) => { _remotes.Add(id, n); Feed($"{n} a rejoint la patrouille"); };
-            _session.PlayerLeft += id => { _remotes.Remove(id); Feed($"Joueur {id} est parti"); };
+            _session.PlayerJoined += (id, n) => { _remotes.Add(id, n); Feed(L.T($"{n} a rejoint la patrouille", $"{n} joined the patrol")); };
+            _session.PlayerLeft += id => { _remotes.Remove(id); Feed(L.T($"{NameOf(id)} est parti", $"{NameOf(id)} left")); };
             _session.ChatReceived += (id, t) => Feed($"{NameOf(id)} : {t}");
             _session.WorldReceived += _world.Apply;
             _session.ClientAccepted += _ => _world.ForceSendSoon();
             _session.IncidentsReceived += _sharedView.OnIncidents;
             _session.SuspectsReceived += _sharedView.OnSuspects;
-            _session.ActionResultReceived += r => Feed((r.Ok ? "" : "Refusé : ") + r.Message);
+            _session.ActionResultReceived += r => Feed((r.Ok ? "" : L.T("Refusé : ", "Refused: ")) + L.Pick(r.Message));
             _session.TrafficReceived += _clientTraffic.OnTraffic;
 #if IL2CPP
             _hostTraffic = new HostTraffic(_hostCrimes,
@@ -129,7 +134,7 @@ namespace PrecinctMP
             {
                 var res = _hostActions.Execute(clientId, req);
                 _session.SendActionResult(clientId, res);
-                if (res.Ok && req.Action != SuspectAction.Shoot) Feed($"{NameOf(clientId)} : {res.Message}");
+                if (res.Ok && req.Action != SuspectAction.Shoot) Feed($"{NameOf(clientId)} : {L.Pick(res.Message)}");
             };
 #endif
 
@@ -154,7 +159,7 @@ namespace PrecinctMP
             };
             _hostDialog.OnStop = () => { _session.Stop(); _remotes.Clear(); };
 
-            LoggerInstance.Msg("PrecinctMP chargé. F8 héberger, F9 rejoindre, F10 quitter, F5 garde-robe, F7 diagnostic.");
+            LoggerInstance.Msg("PrecinctMP loaded. F8 host, F9 join, F10 leave, F5 wardrobe, F6 options, F7 diagnostic.");
         }
 
         public override void OnUpdate()
@@ -168,6 +173,7 @@ namespace PrecinctMP
             _radioDialog.Tick();
             _wardrobeDialog.Tick();
 
+            L.Refresh();
             _session.Poll();
             LogPlayerDetection();
             _local.Update(_playerObject.Value, _minVehicleMass.Value);
@@ -230,7 +236,7 @@ namespace PrecinctMP
                 _keysDialog.Close();
                 _radioDialog.Close();
                 _wardrobeDialog.Cancel();
-                LoggerInstance.Warning("HUD désactivé (IMGUI indisponible) : " + e.Message);
+                LoggerInstance.Warning("HUD disabled (IMGUI unavailable): " + e.Message);
             }
         }
 
@@ -251,24 +257,24 @@ namespace PrecinctMP
             if (_wardrobeDialog.IsOpen) { _wardrobeDialog.Draw(); return; }
             _remotes.DrawLabels();
 
-            string status = !_session.IsActive ? "hors ligne (F8 héberger / F9 rejoindre)"
-                : _session.IsHost ? $"HÔTE port {_port.Value}"
-                : _session.IsConnected ? $"connecté à {_hostIp.Value}"
-                : "connexion...";
-            string player = _local.Player == null ? "joueur NON détecté (F7)"
-                : _local.Vehicle != null ? $"en voiture ({_local.VehicleName})" : "à pied";
-            if (_local.Player != null) player += _local.UsingGameApi ? "" : " [mode générique]";
+            string status = !_session.IsActive ? L.T("hors ligne (F8 héberger / F9 rejoindre)", "offline (F8 host / F9 join)")
+                : _session.IsHost ? L.T($"HÔTE port {_port.Value}", $"HOST port {_port.Value}")
+                : _session.IsConnected ? L.T($"connecté à {_hostIp.Value}", $"connected to {_hostIp.Value}")
+                : L.T("connexion...", "connecting...");
+            string player = _local.Player == null ? L.T("joueur NON détecté (F7)", "player NOT detected (F7)")
+                : _local.Vehicle != null ? L.T($"en voiture ({_local.VehicleName})", $"driving ({_local.VehicleName})") : L.T("à pied", "on foot");
+            if (_local.Player != null) player += _local.UsingGameApi ? "" : L.T(" [mode générique]", " [generic mode]");
 
             string traffic = TrafficStatus();
             int extra = (_world.Status.Length > 0 ? 1 : 0) + (traffic.Length > 0 ? 1 : 0);
-            GUI.Box(new Rect(10, 10, 330, 70 + (_feed.Count + extra) * 18), "PrecinctMP 0.8.7");
-            GUI.Label(new Rect(20, 32, 310, 20), $"Réseau : {status}");
-            GUI.Label(new Rect(20, 50, 310, 20), $"Local : {player} — {_remotes.Count} autre(s) joueur(s)");
+            GUI.Box(new Rect(10, 10, 330, 70 + (_feed.Count + extra) * 18), "PrecinctMP 0.8.8");
+            GUI.Label(new Rect(20, 32, 310, 20), L.T("Réseau : ", "Network: ") + status);
+            GUI.Label(new Rect(20, 50, 310, 20), L.T($"Local : {player}, {_remotes.Count} autre(s) joueur(s)", $"Local: {player}, {_remotes.Count} other player(s)"));
             int line = 0;
             if (_world.Status.Length > 0)
-                GUI.Label(new Rect(20, 72 + line++ * 18, 310, 20), "Monde : " + _world.Status);
+                GUI.Label(new Rect(20, 72 + line++ * 18, 310, 20), L.T("Monde : ", "World: ") + _world.Status);
             if (traffic.Length > 0)
-                GUI.Label(new Rect(20, 72 + line++ * 18, 310, 20), "Trafic : " + traffic);
+                GUI.Label(new Rect(20, 72 + line++ * 18, 310, 20), L.T("Trafic : ", "Traffic: ") + traffic);
             for (int i = 0; i < _feed.Count; i++)
                 GUI.Label(new Rect(20, 72 + line++ * 18, 310, 20), _feed[i]);
         }
@@ -287,9 +293,9 @@ namespace PrecinctMP
         {
             if (!_session.IsActive) return "";
 #if IL2CPP
-            if (_session.IsHost) return _session.HasClients ? $"{_hostTraffic.LastSentCount} voiture(s) partagée(s)" : "";
+            if (_session.IsHost) return _session.HasClients ? L.T($"{_hostTraffic.LastSentCount} voiture(s) partagée(s)", $"{_hostTraffic.LastSentCount} car(s) shared") : "";
 #endif
-            return _clientTraffic.ZoneActive ? $"zone commune — {_clientTraffic.Count} voiture(s) de l'hôte" : "chacun son trafic (hôte loin)";
+            return _clientTraffic.ZoneActive ? L.T($"zone commune, {_clientTraffic.Count} voiture(s) de l'hôte", $"shared zone, {_clientTraffic.Count} host car(s)") : L.T("chacun son trafic (hôte loin)", "own traffic (host far away)");
         }
 
         public override void OnApplicationQuit()
@@ -340,7 +346,7 @@ namespace PrecinctMP
                 if (Hotkeys.Pressed(_keys.RadioVk))
                 {
                     if (_session.IsConnected) _radioDialog.Open(_radio.HasActiveCall);
-                    else Feed("Radio : lance ou rejoins une session d'abord (F8 / F9).");
+                    else Feed(L.T("Radio : lance ou rejoins une session d'abord (F8 / F9).", "Radio: host or join a session first (F8 / F9)."));
                 }
                 if (_radio.HasPendingCall)
                 {
@@ -382,7 +388,7 @@ namespace PrecinctMP
         private void SafeDump()
         {
             try { Diagnostics.Dump(_local); }
-            catch (System.Exception e) { LoggerInstance.Error("Diagnostic impossible : " + e); }
+            catch (System.Exception e) { LoggerInstance.Error("Diagnostic failed: " + e); }
         }
 
         private bool _lastDetected, _lastInVehicle;
@@ -391,8 +397,8 @@ namespace PrecinctMP
         private void LogPlayerDetection()
         {
             bool det = _local.Player != null, veh = _local.Vehicle != null;
-            if (det != _lastDetected) LoggerInstance.Msg(det ? $"Joueur détecté : {_local.Player.name} ({(_local.UsingGameApi ? "API du jeu" : "mode générique")})" : "Joueur perdu");
-            if (veh != _lastInVehicle) LoggerInstance.Msg(veh ? $"Entré dans : {_local.VehicleName}" : "Sorti du véhicule");
+            if (det != _lastDetected) LoggerInstance.Msg(det ? $"Player detected: {_local.Player.name} ({(_local.UsingGameApi ? "game API" : "generic mode")})" : "Player lost");
+            if (veh != _lastInVehicle) LoggerInstance.Msg(veh ? $"Entered: {_local.VehicleName}" : "Left the vehicle");
             _lastDetected = det; _lastInVehicle = veh;
         }
 
@@ -403,7 +409,7 @@ namespace PrecinctMP
             _name.Value = steam != null && name == steam ? "" : name;
         }
 
-        private string NameOf(byte id) => _session.Names.TryGetValue(id, out var n) ? n : "Joueur " + id;
+        private string NameOf(byte id) => _session.Names.TryGetValue(id, out var n) ? n : L.T("Joueur ", "Player ") + id;
 
         private void Feed(string line)
         {

@@ -43,7 +43,7 @@ namespace PrecinctMP
             foreach (var m in SkipMethods) Patch(harmony, typeof(AmbientCrimeManager), m, prefix: skip);
             foreach (var m in FalseMethods) Patch(harmony, typeof(CalloutManager), m, postfix: no);
 
-            MelonLogger.Msg($"[MP] Blocage des crimes client : {_installed}/{SkipMethods.Length + FalseMethods.Length} patchs posés.");
+            MelonLogger.Msg($"[MP] Client crime blocking: {_installed}/{SkipMethods.Length + FalseMethods.Length} patches applied.");
         }
 
         private static void Patch(HarmonyLib.Harmony h, Type type, string method, HarmonyMethod prefix = null, HarmonyMethod postfix = null)
@@ -51,13 +51,13 @@ namespace PrecinctMP
             try
             {
                 var target = AccessTools.Method(type, method);
-                if (target == null) { MelonLogger.Warning($"[MP] Méthode introuvable : {type.Name}.{method}"); return; }
+                if (target == null) { MelonLogger.Warning($"[MP] Method not found: {type.Name}.{method}"); return; }
                 h.Patch(target, prefix, postfix);
                 _installed++;
             }
             catch (Exception e)
             {
-                MelonLogger.Warning($"[MP] Patch {type.Name}.{method} impossible : {e.Message}");
+                MelonLogger.Warning($"[MP] Patch {type.Name}.{method} failed: {e.Message}");
             }
         }
 
@@ -74,15 +74,15 @@ namespace PrecinctMP
         {
             if (Active == active) return;
             Active = active;
-            if (!active) { MelonLogger.Msg("[MP] Crimes locaux réactivés."); return; }
+            if (!active) { MelonLogger.Msg("[MP] Local crimes re-enabled."); return; }
 
             try
             {
                 var mgr = Object.FindObjectOfType<AmbientCrimeManager>();
                 mgr?.CancelAndClearAmbientCrimes();
-                MelonLogger.Msg("[MP] Crimes locaux coupés : seuls ceux de l'hôte comptent.");
+                MelonLogger.Msg("[MP] Local crimes off: only the host's count.");
             }
-            catch (Exception e) { MelonLogger.Warning("[MP] Nettoyage des crimes locaux impossible : " + e.Message); }
+            catch (Exception e) { MelonLogger.Warning("[MP] Local crime cleanup failed: " + e.Message); }
         }
     }
 }

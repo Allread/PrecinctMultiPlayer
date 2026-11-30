@@ -40,7 +40,7 @@ namespace PrecinctMP
             }
             catch (Exception e)
             {
-                MelonLogger.Warning($"[MP] Copie de '{source.name}' impossible : {e.Message}");
+                MelonLogger.Warning($"[MP] Copy of '{source.name}' failed: {e.Message}");
                 return null;
             }
         }

@@ -35,7 +35,7 @@ namespace PrecinctMP
                 if (_player == null) _player = Object.FindObjectOfType<PlayerManager>();
                 if (_vehicles == null) _vehicles = Object.FindObjectOfType<VehicleManager>();
             }
-            catch (Exception e) { WarnOnce("recherche des managers", e); }
+            catch (Exception e) { WarnOnce("finding managers", e); }
             return _player != null;
         }
 
@@ -77,7 +77,7 @@ namespace PrecinctMP
                 s.VehPrefab = VehicleVisual.PrefabNameOf(v);
                 s.VehPaint = VehicleVisual.PaintIdOf(v);
             }
-            catch (Exception e) { WarnOnce("lecture du véhicule", e); }
+            catch (Exception e) { WarnOnce("reading vehicle", e); }
         }
 
         /// <summary>Prefab d'origine d'une voiture (modèle + livrée), ou null.</summary>
@@ -143,7 +143,7 @@ namespace PrecinctMP
         {
             if (_warned) return;
             _warned = true;
-            MelonLogger.Warning($"[MP] API du jeu indisponible ({what}) : {e.Message}. Repli sur la détection générique.");
+            MelonLogger.Warning($"[MP] Game API unavailable ({what}): {e.Message}. Falling back to generic detection.");
         }
     }
 }

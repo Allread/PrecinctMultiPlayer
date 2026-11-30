@@ -17,7 +17,7 @@ namespace PrecinctMP
     {
         protected override float Width => 460f;
         protected override float Height => 150f + Mathf.Max(1, _ips.Count) * 26f + 112f + (_running ? 0f : 30f);
-        protected override string Title => _running ? "SESSION MULTIJOUEUR EN COURS" : "DÉBUTER UNE SESSION MULTIJOUEUR";
+        protected override string Title => _running ? L.T("SESSION MULTIJOUEUR EN COURS", "MULTIPLAYER SESSION RUNNING") : L.T("DÉBUTER UNE SESSION MULTIJOUEUR", "START A MULTIPLAYER SESSION");
 
         private readonly List<(string ip, string label)> _ips = new List<(string, string)>();
         private string _port = "", _error = "", _copied = "", _name = "";
@@ -46,14 +46,14 @@ namespace PrecinctMP
         protected override void DrawContent(float x, float y)
         {
             float row = y + 36;
-            GUI.Label(new Rect(x + 20, row, Width - 40, 22), "IP de l'hôte à donner aux autres joueurs :");
+            GUI.Label(new Rect(x + 20, row, Width - 40, 22), L.T("IP de l'hôte à donner aux autres joueurs :", "Host IP to give to the other players:"));
             row += 26;
 
             // IP internet (pour jouer sans VPN : nécessite d'ouvrir le port sur la box)
             string pub = _publicIp;
             GUI.Label(new Rect(x + 30, row, 150, 22), pub ?? _publicStatus);
-            GUI.Label(new Rect(x + 180, row, 150, 22), "Internet (box)");
-            if (pub != null && GUI.Button(new Rect(x + Width - 90, row, 70, 22), _copied == pub ? "Copié" : "Copier"))
+            GUI.Label(new Rect(x + 180, row, 150, 22), L.T("Internet (box)", "Internet (router)"));
+            if (pub != null && GUI.Button(new Rect(x + Width - 90, row, 70, 22), _copied == pub ? L.T("Copié", "Copied") : L.T("Copier", "Copy")))
             {
                 GUIUtility.systemCopyBuffer = pub;
                 _copied = pub;
@@ -62,14 +62,14 @@ namespace PrecinctMP
 
             if (_ips.Count == 0)
             {
-                GUI.Label(new Rect(x + 30, row, Width - 60, 22), "Aucune adresse réseau trouvée.");
+                GUI.Label(new Rect(x + 30, row, Width - 60, 22), L.T("Aucune adresse réseau trouvée.", "No network address found."));
                 row += 26;
             }
             foreach (var (ip, label) in _ips)
             {
                 GUI.Label(new Rect(x + 30, row, 150, 22), ip);
                 GUI.Label(new Rect(x + 180, row, 150, 22), label);
-                if (GUI.Button(new Rect(x + Width - 90, row, 70, 22), _copied == ip ? "Copié" : "Copier"))
+                if (GUI.Button(new Rect(x + Width - 90, row, 70, 22), _copied == ip ? L.T("Copié", "Copied") : L.T("Copier", "Copy")))
                 {
                     GUIUtility.systemCopyBuffer = ip;
                     _copied = ip;
@@ -78,7 +78,7 @@ namespace PrecinctMP
             }
 
             row += 6;
-            GUI.Label(new Rect(x + 20, row, 80, 22), "Port UDP");
+            GUI.Label(new Rect(x + 20, row, 80, 22), L.T("Port UDP", "UDP port"));
             if (_running) GUI.Label(new Rect(x + 110, row, 90, 22), _port);
             else _port = GUI.TextField(new Rect(x + 110, row, 90, 22), _port, 5);
             row += 26;
@@ -91,20 +91,20 @@ namespace PrecinctMP
             // Texte sur deux lignes (le style par défaut coupe sinon le texte trop long)
             var wrap = new GUIStyle(GUI.skin.label) { wordWrap = true };
             GUI.Label(new Rect(x + 20, row, Width - 40, 40),
-                _error.Length > 0 ? "Erreur : " + _error
-                : "IP Internet : ouvre ce port en UDP sur ta box, redirigé vers ce PC. Avec un VPN (Radmin, ZeroTier), rien à ouvrir.", wrap);
+                _error.Length > 0 ? L.T("Erreur : ", "Error: ") + _error
+                : L.T("IP Internet : ouvre ce port en UDP sur ta box, redirigé vers ce PC. Avec un VPN (Radmin, ZeroTier), rien à ouvrir.", "Internet IP: forward this UDP port on your router to this PC. With a VPN (Radmin, ZeroTier), nothing to open."), wrap);
 
-            string main = _running ? "Arrêter la session" : "Démarrer";
+            string main = _running ? L.T("Arrêter la session", "Stop the session") : L.T("Démarrer", "Start");
             if (GUI.Button(new Rect(x + 20, y + Height - 46, 170, 30), main)) OnSubmit();
-            if (GUI.Button(new Rect(x + Width - 190, y + Height - 46, 170, 30), _running ? "Fermer" : "Annuler")) Close();
+            if (GUI.Button(new Rect(x + Width - 190, y + Height - 46, 170, 30), _running ? L.T("Fermer", "Close") : L.T("Annuler", "Cancel"))) Close();
         }
 
         protected override void OnSubmit()
         {
             if (_running) { Close(); OnStop?.Invoke(); return; }
-            if (!PortField.TryParse(_port, out int port)) { _error = "Port invalide (1 à 65535)."; return; }
+            if (!PortField.TryParse(_port, out int port)) { _error = L.T("Port invalide (1 à 65535).", "Invalid port (1 to 65535)."); return; }
             string name = PlayerName.Clean(_name);
-            if (name.Length == 0) { _error = "Choisis un pseudo (ou clique sur Steam)."; return; }
+            if (name.Length == 0) { _error = L.T("Choisis un pseudo (ou clique sur Steam).", "Pick a name (or click Steam)."); return; }
             Close();
             OnStart?.Invoke(port, name);
         }
@@ -121,7 +121,7 @@ namespace PrecinctMP
         {
             if (_publicIp != null || _fetching) return;
             _fetching = true;
-            _publicStatus = "recherche...";
+            _publicStatus = L.T("recherche...", "looking up...");
             Task.Run(async () =>
             {
                 using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
@@ -134,7 +134,7 @@ namespace PrecinctMP
                     }
                     catch { /* service suivant */ }
                 }
-                if (_publicIp == null) _publicStatus = "indisponible";
+                if (_publicIp == null) _publicStatus = L.T("indisponible", "unavailable");
                 _fetching = false;
             });
         }
@@ -159,7 +159,7 @@ namespace PrecinctMP
                 // VPN de jeu en premier (le plus simple pour jouer entre amis)
                 _ips.Sort((a, b) => Rank(a.label).CompareTo(Rank(b.label)));
             }
-            catch (System.Exception e) { _error = "lecture des IP impossible : " + e.Message; }
+            catch (System.Exception e) { _error = L.T("lecture des IP impossible : ", "cannot read IPs: ") + e.Message; }
         }
 
         private static string Describe(string ip, string adapter)
@@ -169,11 +169,11 @@ namespace PrecinctMP
             if (a.Contains("zerotier")) return "ZeroTier";
             if (a.Contains("tailscale") || ip.StartsWith("100.")) return "Tailscale";
             if (a.Contains("hamachi") || ip.StartsWith("25.")) return "Hamachi";
-            if (ip.StartsWith("192.168.") || ip.StartsWith("10.") || IsPrivate172(ip)) return "Réseau local";
-            return "Autre";
+            if (ip.StartsWith("192.168.") || ip.StartsWith("10.") || IsPrivate172(ip)) return L.T("Réseau local", "Local network");
+            return L.T("Autre", "Other");
         }
 
-        private static int Rank(string label) => label == "Réseau local" ? 1 : label == "Autre" ? 2 : 0;
+        private static int Rank(string label) => label == L.T("Réseau local", "Local network") ? 1 : label == L.T("Autre", "Other") ? 2 : 0;
 
         private static bool IsPrivate172(string ip)
         {

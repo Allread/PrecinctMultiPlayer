@@ -59,7 +59,7 @@ namespace PrecinctMP
 
         public void SendCall(BackupKind kind, Vector3 myPos)
         {
-            if (!_session.IsConnected) { _feed("Radio : pas de session en cours."); return; }
+            if (!_session.IsConnected) { _feed(L.T("Radio : pas de session en cours.", "Radio: no session running.")); return; }
             if (_myCallId != 0) _session.SendBackupCancel(new BackupCancel { CallId = _myCallId }); // remplace l'ancien
             _counter = (byte)(_counter == 255 ? 1 : _counter + 1);
             _myCallId = (ushort)((_session.LocalId << 8) | _counter);
@@ -67,7 +67,7 @@ namespace PrecinctMP
             _myCallTime = Time.time;
             _responders.Clear();
             _session.SendBackupCall(new BackupCall { CallId = _myCallId, Kind = kind, Pos = myPos });
-            _feed($"Radio : appel « {BackupCall.KindName(kind)} » envoyé.");
+            _feed(L.T($"Radio : appel « {BackupCall.KindName(kind)} » envoyé.", $"Radio: \"{BackupCall.KindName(kind)}\" call sent."));
         }
 
         public void CancelMyCall()
@@ -76,7 +76,7 @@ namespace PrecinctMP
             _session.SendBackupCancel(new BackupCancel { CallId = _myCallId });
             _myCallId = 0;
             _responders.Clear();
-            _feed("Radio : fin d'alerte.");
+            _feed(L.T("Radio : fin d'alerte.", "Radio: all clear."));
         }
 
         /// <summary>Accepter / refuser l'appel affiché dans le bandeau.</summary>
@@ -87,7 +87,7 @@ namespace PrecinctMP
             c.Answered = true;
             c.Accepted = accept;
             _session.SendBackupReply(new BackupReply { CallId = c.Data.CallId, Reply = accept ? BackupReplyKind.Accepted : BackupReplyKind.Refused });
-            _feed(accept ? $"Radio : en route vers {_nameOf(c.Data.Sender)}." : "Radio : appel refusé.");
+            _feed(accept ? L.T($"Radio : en route vers {_nameOf(c.Data.Sender)}.", $"Radio: en route to {_nameOf(c.Data.Sender)}.") : L.T("Radio : appel refusé.", "Radio: call refused."));
         }
 
         public bool HasPendingCall => PendingCall() != null;
@@ -107,16 +107,16 @@ namespace PrecinctMP
             string who = _nameOf(rep.Responder);
             _feed(rep.Reply switch
             {
-                BackupReplyKind.Accepted => $"Radio : {who} arrive en renfort.",
-                BackupReplyKind.Arrived => $"Radio : {who} est sur place.",
-                _ => $"Radio : {who} ne peut pas venir.",
+                BackupReplyKind.Accepted => L.T($"Radio : {who} arrive en renfort.", $"Radio: {who} is coming as backup."),
+                BackupReplyKind.Arrived => L.T($"Radio : {who} est sur place.", $"Radio: {who} is on scene."),
+                _ => L.T($"Radio : {who} ne peut pas venir.", $"Radio: {who} can't come."),
             });
         }
 
         private void OnCancel(BackupCancel c)
         {
             int removed = _calls.RemoveAll(x => x.Data.CallId == c.CallId);
-            if (removed > 0) _feed($"Radio : fin d'alerte de {_nameOf(c.Sender)}.");
+            if (removed > 0) _feed(L.T($"Radio : fin d'alerte de {_nameOf(c.Sender)}.", $"Radio: all clear from {_nameOf(c.Sender)}."));
         }
 
         // ---------- Mise à jour ----------
@@ -135,7 +135,7 @@ namespace PrecinctMP
                 {
                     c.Arrived = true;
                     _session.SendBackupReply(new BackupReply { CallId = c.Data.CallId, Reply = BackupReplyKind.Arrived });
-                    _feed($"Radio : sur place avec {_nameOf(c.Data.Sender)}.");
+                    _feed(L.T($"Radio : sur place avec {_nameOf(c.Data.Sender)}.", $"Radio: on scene with {_nameOf(c.Data.Sender)}."));
                 }
             }
 
@@ -198,10 +198,10 @@ namespace PrecinctMP
                 GUI.Box(new Rect(x, y, w, 62f), "");
                 if (!blink) GUI.Box(new Rect(x, y, w, 62f), "");
                 GUI.Label(new Rect(x + 14, y + 8, w - 28, 22),
-                    $"APPEL RADIO — {BackupCall.KindName(p.Data.Kind)} — {_nameOf(p.Data.Sender)} — {d:0} m");
+                    L.T($"APPEL RADIO : {BackupCall.KindName(p.Data.Kind)}, {_nameOf(p.Data.Sender)}, {d:0} m", $"RADIO CALL: {BackupCall.KindName(p.Data.Kind)}, {_nameOf(p.Data.Sender)}, {d:0} m"));
                 int left = Mathf.CeilToInt(BannerTime - (Time.time - p.Received));
                 GUI.Label(new Rect(x + 14, y + 32, w - 28, 22),
-                    $"[{keys.Accept}] Accepter      [{keys.Refuse}] Refuser      ({left} s)");
+                    L.T($"[{keys.Accept}] Accepter      [{keys.Refuse}] Refuser      ({left} s)", $"[{keys.Accept}] Accept      [{keys.Refuse}] Refuse      ({left} s)"));
             }
 
             if (cam == null) return;
@@ -212,9 +212,9 @@ namespace PrecinctMP
                 if (!c.Accepted || c.Arrived) continue;
                 Vector3 pos = Where(c);
                 Vector3 sp = cam.WorldToScreenPoint(pos + Vector3.up * 3f);
-                string text = $"▼ RENFORT : {_nameOf(c.Data.Sender)} ({BackupCall.KindName(c.Data.Kind)}) {Vector3.Distance(me, pos):0} m";
+                string text = L.T($"▼ RENFORT : {_nameOf(c.Data.Sender)} ({BackupCall.KindName(c.Data.Kind)}) {Vector3.Distance(me, pos):0} m", $"▼ BACKUP: {_nameOf(c.Data.Sender)} ({BackupCall.KindName(c.Data.Kind)}) {Vector3.Distance(me, pos):0} m");
                 if (sp.z > 0f) Tag(sp.x, Screen.height - sp.y, text);
-                else Tag(Screen.width / 2f, Screen.height - 48f, text + "  (derrière vous)"); // derrière la caméra : rappel en bas
+                else Tag(Screen.width / 2f, Screen.height - 48f, text + L.T("  (derrière vous)", "  (behind you)")); // derrière la caméra : rappel en bas
             }
 
             // Mon appel en cours
@@ -227,8 +227,8 @@ namespace PrecinctMP
                     else if (r == BackupReplyKind.Arrived) there++;
                 }
                 GUI.Box(new Rect(10, Screen.height - 70, 360, 50), "");
-                GUI.Label(new Rect(20, Screen.height - 64, 340, 22), $"Mon appel : {BackupCall.KindName(_myKind)}");
-                GUI.Label(new Rect(20, Screen.height - 44, 340, 22), $"{coming} en route, {there} sur place — [{keys.Radio}] radio / fin d'alerte");
+                GUI.Label(new Rect(20, Screen.height - 64, 340, 22), L.T($"Mon appel : {BackupCall.KindName(_myKind)}", $"My call: {BackupCall.KindName(_myKind)}"));
+                GUI.Label(new Rect(20, Screen.height - 44, 340, 22), L.T($"{coming} en route, {there} sur place, [{keys.Radio}] radio / fin d'alerte", $"{coming} en route, {there} on scene, [{keys.Radio}] radio / all clear"));
             }
         }
     }

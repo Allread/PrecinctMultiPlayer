@@ -65,7 +65,7 @@ namespace PrecinctMP
 
             string file = System.IO.Path.Combine(MelonEnvironment.UserDataDirectory, "PrecinctMP_dump.txt");
             File.WriteAllText(file, sb.ToString());
-            MelonLogger.Msg($"[MP] Diagnostic écrit dans {file}");
+            MelonLogger.Msg($"[MP] Diagnostic written to {file}");
         }
 
 #if IL2CPP

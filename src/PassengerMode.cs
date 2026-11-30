@@ -51,17 +51,17 @@ namespace PrecinctMP
                 }
                 if (best.car == null) return;
 
-                Prompt = $"[{KeyLabel(keys)}] Monter en passager avec {best.name}";
+                Prompt = $"[{KeyLabel(keys)}] " + L.T($"Monter en passager avec {best.name}", $"Ride as passenger with {best.name}");
                 if (KeyPressed(keys)) Enter(best.id, best.name, best.car, local.Player.gameObject, feed);
                 return;
             }
 
             _car = remotes.DriverCar(DriverId);
-            if (_car == null) { Exit(feed, $"{_driverName} est descendu de la voiture."); return; }
+            if (_car == null) { Exit(feed, L.T($"{_driverName} est descendu de la voiture.", $"{_driverName} left the car.")); return; }
             _lastCarPos = _car.position;
             _lastCarRot = _car.rotation;
-            Prompt = $"[{KeyLabel(keys)}] Descendre de la voiture de {_driverName}";
-            if (KeyPressed(keys)) Exit(feed, "Tu descends de la voiture.");
+            Prompt = $"[{KeyLabel(keys)}] " + L.T($"Descendre de la voiture de {_driverName}", $"Get out of {_driverName}'s car");
+            if (KeyPressed(keys)) Exit(feed, L.T("Tu descends de la voiture.", "You get out of the car."));
         }
 
         /// <summary>
@@ -108,7 +108,7 @@ namespace PrecinctMP
 
         public void Clear(Action<string> feed)
         {
-            if (Active) Exit(feed, "Mode passager terminé.");
+            if (Active) Exit(feed, L.T("Mode passager terminé.", "Passenger mode ended."));
         }
 
         private void Enter(byte id, string name, Transform car, GameObject player, Action<string> feed)
@@ -137,11 +137,11 @@ namespace PrecinctMP
                 GameApi.SetInputBlocked(true, "passenger");
 #endif
                 Active = true;
-                feed($"Tu montes en passager avec {name}.");
+                feed(L.T($"Tu montes en passager avec {name}.", $"You ride as passenger with {name}."));
             }
             catch (Exception e)
             {
-                MelonLoader.MelonLogger.Warning("[MP] Mode passager impossible : " + e.Message);
+                MelonLoader.MelonLogger.Warning("[MP] Passenger mode failed: " + e.Message);
                 Restore();
             }
         }

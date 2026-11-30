@@ -67,7 +67,7 @@ namespace PrecinctMP
                 }
                 return true;
             }
-            catch (Exception e) { Warn("lecture de l'apparence", e); return false; }
+            catch (Exception e) { Warn("reading appearance", e); return false; }
         }
 
         /// <summary>
@@ -95,11 +95,11 @@ namespace PrecinctMP
                     if (!_switchLogged)
                     {
                         _switchLogged = true;
-                        MelonLogger.Msg("[MP] Garde-robe : tenue appliquée par bascule directe du modèle");
+                        MelonLogger.Msg("[MP] Wardrobe: outfit applied by direct model switch");
                     }
                 }
             }
-            catch (Exception e) { Warn("application de l'apparence", e); }
+            catch (Exception e) { Warn("applying appearance", e); }
         }
         private static bool _switchLogged;
 
@@ -193,7 +193,7 @@ namespace PrecinctMP
                         mm.SwitchToModel((Il2Cpp.CharacterModelManager.ModelSwapType)look.Clothes, true);
                 }
             }
-            catch (Exception e) { Warn("habillage temporaire", e); }
+            catch (Exception e) { Warn("temporary dressing", e); }
 
             try
             {
@@ -201,7 +201,7 @@ namespace PrecinctMP
                 sourceAnim = AnimatorSync.FindBodyAnimator(playerRoot);
                 return sourceAnim != null ? VisualClone.Create(sourceAnim.gameObject, name, keepAnimator: true) : null;
             }
-            catch (Exception e) { Warn("copie du modèle", e); return null; }
+            catch (Exception e) { Warn("model copy", e); return null; }
             finally
             {
                 // On remet notre propre tenue, dans la même image
@@ -231,12 +231,12 @@ namespace PrecinctMP
         {
             if (_warned) return;
             _warned = true;
-            MelonLogger.Warning($"[MP] Apparence ({what}) : {e.Message}");
+            MelonLogger.Warning($"[MP] Appearance ({what}): {e.Message}");
         }
 
         public static string ClothesName(byte v) => Humanize(((Il2Cpp.CharacterModelManager.ModelSwapType)v).ToString());
-        public static string HatName(byte v) => v == 0 ? "Aucun" : Humanize(((Il2Cpp.CustomisationManager.HatCustomisation)v).ToString());
-        public static string GlassesName(byte v) => v == 0 ? "Aucunes" : Humanize(((Il2Cpp.CustomisationManager.GlassesCustomisation)v).ToString());
+        public static string HatName(byte v) => v == 0 ? L.T("Aucun", "None") : Humanize(((Il2Cpp.CustomisationManager.HatCustomisation)v).ToString());
+        public static string GlassesName(byte v) => v == 0 ? L.T("Aucunes", "None") : Humanize(((Il2Cpp.CustomisationManager.GlassesCustomisation)v).ToString());
 #else
         public static bool TryReadLocal(out Look look) { look = default; return false; }
         public static void ApplyLocal(Look look, bool preview) { }

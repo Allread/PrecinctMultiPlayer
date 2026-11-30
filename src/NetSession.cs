@@ -63,14 +63,14 @@ namespace PrecinctMP
             _net = new NetManager(_listener) { AutoRecycle = true, UpdateTime = 15 };
             if (!_net.Start(port))
             {
-                MelonLogger.Error($"[MP] Impossible d'ouvrir le port {port}.");
+                MelonLogger.Error($"[MP] Cannot open port {port}.");
                 _net = null;
                 return;
             }
             IsHost = true;
             LocalId = 0;
             _names[0] = name;
-            MelonLogger.Msg($"[MP] Partie hébergée sur le port {port}.");
+            MelonLogger.Msg($"[MP] Hosting on port {port}.");
         }
 
         public void Join(string ip, int port, string name)
@@ -81,7 +81,7 @@ namespace PrecinctMP
             _net.Start();
             IsHost = false;
             _server = _net.Connect(ip, port, Net.ConnectionKey);
-            MelonLogger.Msg($"[MP] Connexion à {ip}:{port}...");
+            MelonLogger.Msg($"[MP] Connecting to {ip}:{port}...");
         }
 
         public void Stop()
@@ -94,7 +94,7 @@ namespace PrecinctMP
             _names.Clear();
             IsHost = false;
             LocalId = 255;
-            MelonLogger.Msg("[MP] Session arrêtée.");
+            MelonLogger.Msg("[MP] Session stopped.");
         }
 
         public void Poll() => _net?.PollEvents();
@@ -258,7 +258,7 @@ namespace PrecinctMP
             }
             else
             {
-                MelonLogger.Warning($"[MP] Déconnecté de l'hôte ({info.Reason}).");
+                MelonLogger.Warning($"[MP] Disconnected from the host ({info.Reason}).");
                 foreach (var id in new List<byte>(_names.Keys)) PlayerLeft?.Invoke(id);
                 Stop();
             }
@@ -272,7 +272,7 @@ namespace PrecinctMP
                 switch (type)
                 {
                     case MsgType.Hello when IsHost: HandleHello(peer, r); break;
-                    case MsgType.Welcome when !IsHost: LocalId = r.GetByte(); MelonLogger.Msg($"[MP] Connecté, id {LocalId}."); break;
+                    case MsgType.Welcome when !IsHost: LocalId = r.GetByte(); MelonLogger.Msg($"[MP] Connected, id {LocalId}."); break;
                     case MsgType.PlayerJoined when !IsHost:
                     {
                         byte id = r.GetByte(); string n = r.GetString();
@@ -363,7 +363,7 @@ namespace PrecinctMP
             }
             catch (Exception e)
             {
-                MelonLogger.Warning($"[MP] Paquet invalide ignoré : {e.Message}");
+                MelonLogger.Warning($"[MP] Invalid packet ignored: {e.Message}");
             }
         }
 
@@ -374,7 +374,7 @@ namespace PrecinctMP
             if (name.Length > 24) name = name.Substring(0, 24);
             if (version != Net.ProtocolVersion)
             {
-                MelonLogger.Warning($"[MP] {name} refusé : version {version} (attendu {Net.ProtocolVersion}).");
+                MelonLogger.Warning($"[MP] {name} refused: version {version} (expected {Net.ProtocolVersion}).");
                 peer.Disconnect();
                 return;
             }
@@ -401,7 +401,7 @@ namespace PrecinctMP
 
             PlayerJoined?.Invoke(id, name);
             ClientAccepted?.Invoke(id);
-            MelonLogger.Msg($"[MP] {name} a rejoint (id {id}).");
+            MelonLogger.Msg($"[MP] {name} joined (id {id}).");
         }
     }
 }
