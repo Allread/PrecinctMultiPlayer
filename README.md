@@ -2,7 +2,7 @@
 
 Mod multijoueur expérimental et non officiel pour *The Precinct*.
 
-> Le projet est en développement. Les DLL de la v0.8.7 sont disponibles dans le dossier `mod_dll`, mais cette version reste expérimentale.
+> Le projet est en développement. Les DLL de la v0.8.8 sont disponibles dans le dossier `mod_dll`, mais cette version reste expérimentale.
 
 ## Présentation
 
@@ -12,7 +12,7 @@ Le mod ne synchronise pas une partie complète. Chaque joueur conserve sa propre
 
 ## État actuel
 
-Version disponible : **v0.8.7**
+Version disponible : **v0.8.8**
 
 - Communication réseau UDP avec hôte et clients.
 - Modèles réels du jeu pour les véhicules distants, avec leur type et leur livrée.
@@ -41,6 +41,8 @@ Version disponible : **v0.8.7**
 - Le pseudo Steam est utilisé automatiquement si aucun pseudo personnalisé n'est défini.
 - La garde-robe permet de choisir la tenue, le couvre-chef et les lunettes visibles par les autres joueurs.
 - L'aperçu de la garde-robe est appliqué en direct et le choix peut être validé ou annulé.
+- La fenêtre F6 devient la fenêtre **OPTIONS** et permet de choisir la langue du mod.
+- Les textes du mod peuvent suivre automatiquement la langue du jeu, ou être forcés en français ou en anglais.
 - Les incidents partagés peuvent placer un waypoint GPS sur la carte et la mini-carte du client.
 - Le waypoint posé par le mod est retiré proprement lorsque l'incident disparaît, sans supprimer celui choisi manuellement par le joueur.
 
@@ -99,9 +101,9 @@ Ou modifier la valeur correspondante dans `PrecinctMP.csproj`.
 
 ## Compiler
 
-La v0.8.7 modifie le format réseau et ajoute de nouvelles références dans `PrecinctMP.csproj`. L'hôte et tous les clients doivent utiliser exactement la même version.
+La v0.8.8 modifie le format réseau et ajoute de nouvelles références dans `PrecinctMP.csproj`. L'hôte et tous les clients doivent utiliser exactement la même version.
 
-1. Remplace l'ensemble du projet par les fichiers de la v0.8.7, y compris `PrecinctMP.csproj`.
+1. Remplace l'ensemble du projet par les fichiers de la v0.8.8, y compris `PrecinctMP.csproj`.
 2. Supprime les dossiers `bin` et `obj` afin d'éviter de conserver une ancienne configuration ou des anciennes références.
 3. Lance le jeu une fois avec MelonLoader.
 4. Vérifie que `MelonLoader\Il2CppAssemblies\` contient des DLL.
@@ -127,7 +129,7 @@ Lance le jeu et charge une partie. Les raccourcis sont les suivants :
 |---|---|
 | F8 | Ouvre « DÉBUTER UNE SESSION MULTIJOUEUR ». Permet de choisir le port et de démarrer ou arrêter la session. |
 | F9 | Ouvre « REJOINDRE UNE SESSION ». Permet de saisir l'adresse IP et le port. |
-| F6 | Ouvre « TOUCHES DU MOD » pour personnaliser les touches des actions, de la radio et du mode passager. |
+| F6 | Ouvre « OPTIONS » pour choisir la langue et personnaliser les touches des actions, de la radio et du mode passager. |
 | F5 | Ouvre « GARDE-ROBE » pour choisir la tenue, le couvre-chef et les lunettes. |
 | Entrée | Valide la fenêtre active. |
 | Échap | Ferme la fenêtre active. |
@@ -314,7 +316,7 @@ Les actions actuellement prises en charge sont : ordre de se rendre, plaquage, m
 
 ## Personnaliser les touches
 
-Appuie sur **F6** pour ouvrir « TOUCHES DU MOD ». La fenêtre permet de modifier les quatre touches des actions de proximité :
+Appuie sur **F6** pour ouvrir « OPTIONS ». La fenêtre permet de choisir la langue du mod et de modifier les touches des actions de proximité :
 
 - ordre de se rendre ;
 - plaquer ;
@@ -322,6 +324,16 @@ Appuie sur **F6** pour ouvrir « TOUCHES DU MOD ». La fenêtre permet de modifi
 - fouiller.
 
 Seules les lettres et les chiffres sont acceptés. Une touche ne peut pas être attribuée à deux actions. **Par défaut** restaure les touches `Y`, `U`, `I` et `O`, puis **Enregistrer** mémorise le choix dans `MelonPreferences.cfg`.
+
+### Langue du mod
+
+La langue peut être réglée sur :
+
+- **Automatique** : suit d'abord la langue du jeu, puis celle de Windows ;
+- **Français** ;
+- **English**.
+
+Le choix est prévisualisé immédiatement dans la fenêtre et enregistré dans `MelonPreferences.cfg`. Les messages du journal `Latest.log` restent en anglais afin de faciliter le diagnostic.
 
 ## Premier test
 
@@ -380,6 +392,7 @@ src/
 	Appearance.cs     Lecture et application de l'apparence du joueur
   PlayerName.cs     Gestion du pseudo personnalisé ou Steam
   WardrobeDialog.cs Fenêtre F5 de garde-robe
+  Lang.cs           Traductions et détection de la langue du mod
 	GameMap.cs        Waypoint GPS des incidents partagés
   BackgroundRunner.cs Maintien du jeu actif en arrière-plan
 	BackupProtocol.cs Format des appels et réponses radio
