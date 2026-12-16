@@ -76,13 +76,50 @@ namespace PrecinctMP
             Active = active;
             if (!active) { MelonLogger.Msg("[MP] Local crimes re-enabled."); return; }
 
+            MelonLogger.Msg("[MP] Local crimes off: only the host's count.");
+            ClearLocalCrimes();
+        }
+
+        // Noms possibles de la méthode de nettoyage, selon la version du jeu.
+        // Appel par réflexion : si une mise à jour la renomme, on ne plante pas
+        // (un appel direct ferait échouer SetActive entier à chaque frame).
+        private static readonly string[] ClearMethods =
+        {
+            "CancelAndClearAmbientCrimes", "CancelAndClearAllAmbientCrimes", "ClearAmbientCrimes",
+            "CancelAllAmbientCrimes", "ClearAllAmbientCrimes", "CancelAmbientCrimes",
+        };
+        private static System.Reflection.MethodInfo _clearMethod;
+        private static bool _clearSearched;
+
+        private static void ClearLocalCrimes()
+        {
             try
             {
+                if (!_clearSearched)
+                {
+                    _clearSearched = true;
+                    foreach (var name in ClearMethods)
+                    {
+                        var m = AccessTools.Method(typeof(AmbientCrimeManager), name, Type.EmptyTypes);
+                        if (m != null) { _clearMethod = m; break; }
+                    }
+                    if (_clearMethod == null)
+                    {
+                        foreach (var m in AccessTools.GetDeclaredMethods(typeof(AmbientCrimeManager)))
+                        {
+                            if (m.IsStatic || m.GetParameters().Length != 0 || m.ReturnType != typeof(void)) continue;
+                            if (m.Name.Contains("Clear") && m.Name.Contains("Crime")) { _clearMethod = m; break; }
+                        }
+                    }
+                    MelonLogger.Msg(_clearMethod != null
+                        ? $"[MP] Local crime cleanup: {_clearMethod.Name}()"
+                        : "[MP] Local crime cleanup: no method found, existing local crimes stay until they end.");
+                }
+                if (_clearMethod == null) return;
                 var mgr = Object.FindObjectOfType<AmbientCrimeManager>();
-                mgr?.CancelAndClearAmbientCrimes();
-                MelonLogger.Msg("[MP] Local crimes off: only the host's count.");
+                if (mgr != null) _clearMethod.Invoke(mgr, null);
             }
-            catch (Exception e) { MelonLogger.Warning("[MP] Local crime cleanup failed: " + e.Message); }
+            catch (Exception e) { MelonLogger.Warning("[MP] Local crime cleanup failed: " + (e.InnerException ?? e).Message); }
         }
     }
 }
